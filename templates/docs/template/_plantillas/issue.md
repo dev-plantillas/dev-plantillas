@@ -10,6 +10,7 @@ creado: __FECHA__
 resuelto: null
 relacionados: []
 disenos: []            # diseños de contenido/disenos/ que implementa: tienen que estar aprobados
+rf: []                 # requerimientos del cliente que implementa (RF01…): contenido/cliente/requerimientos.md
 ---
 
 # __TITULO_TEXTO__

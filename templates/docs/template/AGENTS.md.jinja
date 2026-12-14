@@ -13,7 +13,8 @@ releases. No hay código de producto acá. Lo que cambia junto con el código
 | `contenido/issues/<nnn>-<slug>/plan.md` | (opcional) Plan o prompt para el agente que trabaja el issue |
 | `contenido/disenos/<slug>/` | Un diseño: `diseno.md` (estado, versión aprobada) + `v1/`, `v2/`… con los archivos |
 | `contenido/adr/NNNN-<slug>.md` | Decisiones de arquitectura |
-| `contenido/servicios/<repo>.md` | Ficha de cada repo: el nombre del archivo es el nombre exacto del repo |
+{% if cliente %}| `contenido/cliente/` | Lo que pide y acepta el cliente: cuestionario, factibilidad, requerimientos `RF…`, catálogo, políticas, pruebas `T…` y bloqueadores `B…` (`docs/17` de dev-plantillas) |
+{% endif %}| `contenido/servicios/<repo>.md` | Ficha de cada repo: el nombre del archivo es el nombre exacto del repo |
 | `contenido/runbooks/`, `postmortems/`, `casos-de-uso/`, `releases/` | Operación |
 | `contenido/plataforma/` | Arquitectura, ambientes, glosario, cómo documentar |
 | `contenido/_generado/` | Índices generados por `make generar`. **Nadie los edita** |
@@ -56,6 +57,17 @@ releases. No hay código de producto acá. Lo que cambia junto con el código
     interfaz. Un agente nunca aprueba un diseño ni edita una versión aprobada.
     Prototipos con datos ficticios y autocontenidos (sin scripts ni fuentes de
     terceros); nada de enlaces simbólicos en `contenido/`.
+{%- if cliente %}
+11. **Cliente: las puertas las pasa una persona.** Un issue cita en `rf` los
+    requerimientos que implementa; sólo pasa a `en-curso` si cada RF tiene
+    responsable y bloqueadores. Un agente puede preparar `factibilidad.md` o
+    proponer pruebas, pero **nunca** marca una prueba `aprobada`, un
+    bloqueador `resuelto` ni confirma el cuestionario: eso lo registra la
+    persona responsable, con su rol y la fecha. Mandan los documentos del
+    cliente: si el prototipo o un prompt de diseño los contradice, se anota en
+    `factibilidad.md` y se pregunta. Sin datos reales de personas en
+    `contenido/cliente/`.
+{%- endif %}
 
 ## Comandos
 
@@ -90,7 +102,8 @@ creado: 2026-10-09
 resuelto: null               # fecha cuando pasa a resuelto
 relacionados: [37]
 disenos: [detalle-de-pedido]  # (opcional) diseños aprobados que implementa
-```
+{% if cliente %}rf: [RF03, RF06]              # (opcional) requerimientos del cliente que implementa
+{% endif %}```
 
 Secciones: Contexto · Comportamiento esperado · Criterios de aceptación ·
 Repos y orden · Notas · Verificación. El resto de los tipos y sus campos:

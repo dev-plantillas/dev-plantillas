@@ -76,6 +76,11 @@ def _issue(markdown: str, meta: dict, src: str, files) -> str:
         f"**Creado:** {meta.get('creado')}" if meta.get("creado") else "",
         f"**Resuelto:** {meta.get('resuelto')}" if meta.get("resuelto") else "",
     ]
+    rf = [str(x) for x in meta.get("rf") or []]
+    if rf:
+        destino = "cliente/requerimientos.md"
+        texto = ", ".join(html.escape(x) for x in rf)
+        partes.append(f"**RF:** [{texto}]({_rel(src, destino)})" if files.get_file_from_path(destino) else f"**RF:** {texto}")
     relacionados = meta.get("relacionados") or []
     if relacionados:
         enlaces = []

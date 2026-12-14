@@ -5,7 +5,8 @@
     python scripts/generar.py --comprobar  # no escribe; exit 1 si están desactualizados
 
 Archivos: issues-por-estado.md, issues-por-repo.md, disenos.md, adr.md,
-servicios.md y rollout.md. La salida es determinista (orden estable, sin fecha de generación):
+servicios.md y rollout.md; con contenido/cliente/, además trazabilidad.md
+(RF → issues → pruebas → bloqueadores → estado; docs/17 de dev-plantillas). La salida es determinista (orden estable, sin fecha de generación):
 el CI corre `make generar` + `git diff --exit-code` y falla si alguien editó un
 generado a mano o se olvidó de regenerar.
 
@@ -22,8 +23,10 @@ from __future__ import annotations
 
 import argparse
 import html
+import re
 import sys
 
+import comun
 import escenarios
 from comun import (
     CONTENIDO,
@@ -442,6 +445,124 @@ def pagina_escenarios(ctx: Contexto, reg: escenarios.Registro) -> str:
 
 ESCENARIOS = "escenarios.md"
 
+# ------------------------------------------------------- trazabilidad
+
+
+def plano(texto: str) -> str:
+    """Celda de un documento del cliente sin enlaces Markdown: `[texto](destino)`
+    es relativo a cliente/ y desde _generado/ quedaría roto."""
+    return re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", texto or "")
+
+
+def estado_rf(issues: list[Documento], pruebas: list, pendientes: list[str]) -> str:
+    """Estado de un RF en la matriz (docs/17 › Trazabilidad). Un bloqueador
+    pendiente manda sobre lo demás: sin resolverlo, no se lanza."""
+    if pendientes:
+        return "bloqueado: " + ", ".join(pendientes)
+    if pruebas and all(f.celda(3).strip("` ").lower() in comun.PRUEBA_CERRADA for f in pruebas):
+        return "aceptado"
+    if issues and all(d.meta.get("estado") == "resuelto" for d in issues):
+        return "en QA"
+    if any(d.meta.get("estado") in ("en-curso", "bloqueado", "resuelto") for d in issues):
+        return "en desarrollo"
+    return "pendiente"
+
+
+def trazabilidad(ctx: Contexto) -> str:
+    salida = encabezado(
+        "Trazabilidad: RF → issues → pruebas",
+        "Sale de `cliente/requerimientos.md` (RF), del campo `rf` de los issues, de "
+        "`cliente/aceptacion.md` (pruebas T), de `cliente/lanzamiento.md` (bloqueadores B) "
+        "y de `cliente/factibilidad.md`.",
+    )
+    req = comun.requerimientos()
+    pruebas = comun.filas_cliente("aceptacion.md", comun.RE_ID_T)
+    bloqueadores = {f.celda(0): f for f in comun.filas_cliente("lanzamiento.md", comun.RE_ID_B)}
+    factibilidad = [
+        f for f in comun.filas_cliente("factibilidad.md", None)
+        if len(f.celdas) >= 8 and f.celda(0).lower() != "función" and not comun.sin_dato(f.celda(0))
+    ]
+    vivos = [d for d in ctx.issues if d.meta.get("estado") != "descartado"]
+
+    def estado_b(b: str) -> str:
+        f = bloqueadores.get(b)
+        return f.celda(4).strip("` ").lower() if f else "no existe"
+
+    filas, estados = [], {}
+    for r in req:
+        issues = [d for d in vivos if r.id in (d.meta.get("rf") or [])]
+        suyas = [f for f in pruebas if r.id in comun.ids_de(f.celda(1), comun.RE_ID_RF)]
+        pendientes = [b for b in r.bloqueadores if estado_b(b) != "resuelto"]
+        veredictos = []
+        for f in factibilidad:
+            v = f.celda(2).strip("` ").lower()
+            if r.id in comun.ids_de(f.celda(1), comun.RE_ID_RF) and v not in veredictos:
+                veredictos.append(v)
+        estados[r.id] = estado_rf(issues, suyas, pendientes)
+        filas.append(
+            [
+                f"[{celda(r.id)}](../cliente/requerimientos.md)",
+                celda(plano(r.titulo)),
+                VACIO if comun.sin_dato(r.responsable) else celda(plano(r.responsable)),
+                ", ".join(f"{enlace_issue(d)} {celda(d.meta.get('estado'))}" for d in issues) or VACIO,
+                ", ".join(f"{celda(f.celda(0))} {celda(f.celda(3))}" for f in suyas) or VACIO,
+                ", ".join(f"{celda(b)} {celda(estado_b(b))}" for b in r.bloqueadores) or VACIO,
+                celda(veredictos),
+                f"**{celda(estados[r.id])}**",
+            ]
+        )
+
+    salida += ["## ¿Qué falta para lanzar?", ""]
+    if not req:
+        salida += ["_Todavía no hay requerimientos en `cliente/requerimientos.md`._", ""]
+    else:
+        aceptados = sum(1 for e in estados.values() if e == "aceptado")
+        salida += [f"Requerimientos aceptados: {aceptados} de {len(req)}.", ""]
+    abiertos_b = [f for f in bloqueadores.values() if f.celda(4).strip("` ").lower() != "resuelto"]
+    salida += [f"### Bloqueadores pendientes ({len(abiertos_b)})", ""]
+    salida += (
+        tabla(
+            ["Bloqueador", "Qué falta", "Responsable", "Antes de"],
+            [[celda(plano(f.celda(i))) for i in range(4)] for f in abiertos_b],
+        )
+        if abiertos_b else ["_Ninguno._", ""]
+    )
+    abiertas_t = [f for f in pruebas if f.celda(3).strip("` ").lower() not in comun.PRUEBA_CERRADA]
+    salida += [f"### Pruebas de aceptación sin cerrar ({len(abiertas_t)})", ""]
+    salida += (
+        tabla(
+            ["Prueba", "RF", "Estado"],
+            [[celda(f.celda(0)), celda(f.celda(1)), celda(f.celda(3))] for f in abiertas_t],
+        )
+        if abiertas_t else ["_Ninguna._", ""]
+    )
+    incompletos = [r for r in req if comun.sin_dato(r.responsable) or comun.sin_dato(r.bloqueadores_texto)]
+    salida += [f"### Requerimientos sin responsable o sin bloqueadores ({len(incompletos)})", ""]
+    salida += [f"- {celda(r.id)} {celda(plano(r.titulo))}" for r in incompletos] + [""] if incompletos else ["_Ninguno._", ""]
+
+    salida += ["## Matriz", ""]
+    if filas:
+        salida += tabla(
+            ["RF", "Requerimiento", "Responsable", "Issues", "Pruebas", "Bloqueadores", "Factibilidad", "Estado"],
+            filas,
+        )
+    else:
+        salida += ["_Sin requerimientos._", ""]
+    sin_rf = sorted(
+        {x for d in vivos for x in (d.meta.get("rf") or []) if isinstance(x, str)} - {r.id for r in req}
+    )
+    if sin_rf:
+        salida += ["Citados por issues pero sin sección en `requerimientos.md`: " + ", ".join(sin_rf) + ".", ""]
+    salida += [
+        "Estados: **pendiente** (ningún issue empezó) · **en desarrollo** (algún issue empezó y no "
+        "todos están resueltos) · **en QA** (issues resueltos, faltan pruebas) · **aceptado** (todas "
+        "sus pruebas aprobadas, con excepción o no aplican) · **bloqueado** (un bloqueador pendiente; "
+        "manda sobre los demás).",
+        "",
+    ]
+    return "\n".join(salida)
+
+
 GENERADORES = {
     "issues-por-estado.md": issues_por_estado,
     "issues-por-repo.md": issues_por_repo,
@@ -460,6 +581,8 @@ def main() -> int:
 
     ctx = Contexto(cargar_documentos())
     nuevos = {nombre: gen(ctx).rstrip("\n") + "\n" for nombre, gen in GENERADORES.items()}
+    if comun.hay_cliente():
+        nuevos["trazabilidad.md"] = trazabilidad(ctx).rstrip("\n") + "\n"
     fuente = escenarios.origen()
     if fuente and not args.comprobar:
         try:

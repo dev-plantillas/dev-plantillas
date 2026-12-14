@@ -68,6 +68,15 @@ obsidian:
   help: "¿Incluir una configuración mínima de Obsidian (contenido/ como vault)?"
   default: true
 
+cliente:
+  type: bool
+  help: >-
+    ¿Es un proyecto para un cliente? Agrega contenido/cliente/ (cuestionario,
+    requerimientos RF, catálogo, políticas, factibilidad, aceptación T y
+    lanzamiento B), el campo `rf` de los issues y la matriz de trazabilidad
+    generada (docs/17 de dev-plantillas)
+  default: false
+
 deploy_target:
   type: str
   help: "¿Dónde se publica el sitio?"

@@ -28,9 +28,10 @@ docs/
 │   ├── plataforma/                # índice, arquitectura (Mermaid), ambientes, glosario, cómo documentar
 │   ├── servicios/<repo>.md        # una ficha por cada repos_iniciales
 │   ├── issues/001-issue-de-ejemplo/{issue,plan}.md
+│   ├── cliente/                   # cliente: cuestionario, factibilidad, requerimientos, catálogo, políticas, aceptación, lanzamiento
 │   ├── adr/0001-registrar-decisiones-de-arquitectura.md
 │   ├── runbooks/ postmortems/ casos-de-uso/ releases/   # con su index.md
-│   ├── _generado/                 # issues-por-estado, issues-por-repo, adr, servicios, rollout
+│   ├── _generado/                 # issues-por-estado, issues-por-repo, adr, servicios, rollout (+ trazabilidad con cliente)
 │   └── .obsidian/                 # obsidian: app.json + core-plugins.json
 ├── .markdownlint-cli2.yaml, lychee.toml
 ├── .gitlab-ci.yml + MR template | .github/workflows/ci.yml + PR template
@@ -66,6 +67,7 @@ git add . && git commit -m "docs: scaffold inicial"
 | `titulo_sitio` | `Documentación de <org>` | `site_name`, `index.md`, `AGENTS.md` |
 | `repos_iniciales` | `[protos, api-gateway]` | Lista YAML (kebab-case, sin repetidos). Una ficha por repo, repos del issue 001 y mapa inicial |
 | `obsidian` | `true` | `contenido/.obsidian/` mínimo |
+| `cliente` | `false` | Proyecto para un cliente: `contenido/cliente/` (cuestionario, factibilidad, requerimientos RF, catálogo, políticas, aceptación T, lanzamiento B), menú Cliente y `_generado/trazabilidad.md` (`docs/17`) |
 | `deploy_target` | `ninguno` | `firebase-hosting` \| `coolify` \| `ninguno` |
 | `firebase_project` | `<org>-docs` | Sólo firebase-hosting |
 | `ci_provider` | `gitlab` | `gitlab` \| `github` |
@@ -139,6 +141,15 @@ cortos para nombres condicionales: rutas de Windows), `url_org` y `tipos_repo`
   cuentan. Limitación: los deploys que reconstruyen el sitio (imagen de
   Coolify, `deploy.yml` de GitHub) no incluyen la página salvo que corran
   `make generar` con la variable antes del build.
+- **Cliente (opcional, `docs/17`)**: los documentos de `contenido/cliente/` no
+  llevan frontmatter (los lee o escribe el cliente); lo que se cruza sigue un
+  formato fijo: `## RF01. Título` con `**Responsable:**` y `**Bloqueadores:**`, y
+  filas de tabla `| T01 |…`, `| B01 |…` y de factibilidad. `validar.py` comprueba
+  que los `rf` de los issues existan, que un issue `en-curso` sólo cite RF con
+  responsable y bloqueadores, y el formato de pruebas, bloqueadores y
+  factibilidad; `generar.py` escribe `_generado/trazabilidad.md` (por RF: issues,
+  pruebas, bloqueadores, factibilidad y estado). Los comentarios HTML y los
+  bloques de código no cuentan. Sin `cliente/`, un issue con `rf` falla.
 - El job que en `main` regenera y commitea solo (spec §5) **no** se incluye:
   necesita un token con permiso de push. El CI falla y se corre `make generar`.
 

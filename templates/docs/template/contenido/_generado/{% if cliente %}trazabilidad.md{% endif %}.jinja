@@ -1,0 +1,41 @@
+{#- Primera versión del generado (igual a la salida de scripts/generar.py). copier update no lo pisa (_skip_if_exists). -#}
+<!-- Archivo generado por scripts/generar.py: no editar. Regenerar con `make generar`. -->
+
+# Trazabilidad: RF → issues → pruebas
+
+> **Archivo generado: no editar.** Sale de `cliente/requerimientos.md` (RF), del campo `rf` de los issues, de `cliente/aceptacion.md` (pruebas T), de `cliente/lanzamiento.md` (bloqueadores B) y de `cliente/factibilidad.md`. Se regenera con `make generar`.
+
+## ¿Qué falta para lanzar?
+
+Requerimientos aceptados: 0 de 1.
+
+### Bloqueadores pendientes (8)
+
+| Bloqueador | Qué falta | Responsable | Antes de |
+|---|---|---|---|
+| B01 | Aviso de privacidad validado y publicado, enlazado desde cada formulario que capta datos | Asesor | Captar datos personales en producción |
+| B02 | Consentimientos sin premarcar y guardados con su versión en cada pedido (`docs/12` §9) | Victor | Captar datos personales en producción |
+| B03 | Sin datos de ejemplo ni marcadores de relleno en lo publicado: la prueba del CI en verde (`docs/12` §9) | Victor | Publicar |
+| B04 | Términos, cancelaciones y reembolsos validados | Asesor | Vender |
+| B05 | Datos operativos definitivos: direcciones, horarios, precios y canal de atención | Cliente | Vender |
+| B06 | Fotos y testimonios autorizados (sin imágenes generadas presentadas como reales, sin marcas registradas) | Cliente | Publicar esos contenidos |
+| B07 | Infraestructura lista: dominio, respaldos, accesos por rol, monitoreo | Victor | Operar |
+| B08 | Pruebas de aceptación completas (aceptación) | Cliente | Lanzar |
+
+### Pruebas de aceptación sin cerrar (1)
+
+| Prueba | RF | Estado |
+|---|---|---|
+| T01 | RF01 | pendiente |
+
+### Requerimientos sin responsable o sin bloqueadores (1)
+
+- RF01 Título del primer requerimiento
+
+## Matriz
+
+| RF | Requerimiento | Responsable | Issues | Pruebas | Bloqueadores | Factibilidad | Estado |
+|---|---|---|---|---|---|---|---|
+| [RF01](../cliente/requerimientos.md) | Título del primer requerimiento | — | — | T01 pendiente | — | — | **pendiente** |
+
+Estados: **pendiente** (ningún issue empezó) · **en desarrollo** (algún issue empezó y no todos están resueltos) · **en QA** (issues resueltos, faltan pruebas) · **aceptado** (todas sus pruebas aprobadas, con excepción o no aplican) · **bloqueado** (un bloqueador pendiente; manda sobre los demás).

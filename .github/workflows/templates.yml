@@ -246,9 +246,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ci: github, deploy: firebase-hosting, obsidian: true,  repos: "[protos, api-gateway, orders-service]" }
-          - { ci: gitlab, deploy: coolify,          obsidian: false, repos: "[protos, api-gateway]" }
-          - { ci: gitlab, deploy: ninguno,          obsidian: true,  repos: "[]" }
+          - { ci: github, deploy: firebase-hosting, obsidian: true,  cliente: false, repos: "[protos, api-gateway, orders-service]" }
+          - { ci: gitlab, deploy: coolify,          obsidian: false, cliente: true,  repos: "[protos, api-gateway]" }
+          - { ci: gitlab, deploy: ninguno,          obsidian: true,  cliente: false, repos: "[]" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -260,7 +260,7 @@ jobs:
         run: |
           copier copy --defaults --trust \
             -d org_name=demo -d ci_provider=${{ matrix.ci }} -d deploy_target=${{ matrix.deploy }} \
-            -d obsidian=${{ matrix.obsidian }} -d 'repos_iniciales=${{ matrix.repos }}' \
+            -d obsidian=${{ matrix.obsidian }} -d cliente=${{ matrix.cliente }} -d 'repos_iniciales=${{ matrix.repos }}' \
             templates/docs "$RUNNER_TEMP/docs"
           cd "$RUNNER_TEMP/docs"
           git init -q -b main && git add -A
@@ -302,6 +302,49 @@ jobs:
           echo '<!doctype html><title>editada</title>' > contenido/disenos/detalle-de-pedido/v1/detalle.html
           if DISENOS_BASE=HEAD make validar-frontmatter; then echo "validar dejó editar una versión aprobada"; exit 1; fi
           git checkout -- contenido/disenos
+      # Ciclo de un proyecto (docs/17): rf de los issues, RF incompletos,
+      # bloqueadores, pruebas y factibilidad, y la matriz de trazabilidad.
+      - name: cliente (rf, pruebas, bloqueadores y trazabilidad)
+        if: matrix.cliente
+        working-directory: ${{ runner.temp }}/docs
+        run: |
+          falla() { echo "FALLA: $*"; exit 1; }
+          python scripts/validar.py >/dev/null
+          R=contenido/cliente/requerimientos.md A=contenido/cliente/aceptacion.md L=contenido/cliente/lanzamiento.md F=contenido/cliente/factibilidad.md
+          python scripts/nuevo.py issue --titulo "Compra" --repos api-gateway >/dev/null
+          I=$(ls -d contenido/issues/*-compra)/issue.md
+          # rf que no existe
+          sed -i 's/^rf: \[\]/rf: [RF09]/' "$I"
+          if python scripts/validar.py >/dev/null 2>&1; then falla "validar aceptó un RF que no existe"; fi
+          sed -i 's/^rf: \[RF09\]/rf: [RF01]/' "$I"
+          python scripts/validar.py >/dev/null
+          # en-curso con RF sin responsable
+          sed -i 's/^estado: abierto/estado: en-curso/; s/^area: null/area: api-gateway/' "$I"
+          if python scripts/validar.py >/dev/null 2>&1; then falla "validar dejó en-curso un issue con un RF sin responsable"; fi
+          sed -i 's/^- \*\*Responsable:\*\* por definir/- **Responsable:** Cliente/; s/^- \*\*Bloqueadores:\*\* por definir/- **Bloqueadores:** B01/' "$R"
+          python scripts/validar.py >/dev/null
+          python scripts/generar.py >/dev/null
+          grep -q '\*\*bloqueado: B01\*\*' contenido/_generado/trazabilidad.md || falla "la matriz no muestra bloqueado: B01"
+          # bloqueador resuelto sin fecha
+          sed -i 's/^| B01 \(.*\)| pendiente | | |$/| B01 \1| resuelto | Asesor | |/' "$L"
+          if python scripts/validar.py >/dev/null 2>&1; then falla "validar aceptó un bloqueador resuelto sin fecha"; fi
+          sed -i 's/^| B01 \(.*\)| resuelto | Asesor | |$/| B01 \1| resuelto | Asesor | 2026-12-20 |/' "$L"
+          python scripts/validar.py >/dev/null && python scripts/generar.py >/dev/null
+          grep -q '\*\*en desarrollo\*\*' contenido/_generado/trazabilidad.md || falla "la matriz no muestra en desarrollo"
+          # prueba aprobada sin quién la ejecutó; estado inválido
+          sed -i 's/^| T01 | RF01 | \(.*\) | pendiente | | | |$/| T01 | RF01 | \1 | aprobada | | | |/' "$A"
+          if python scripts/validar.py >/dev/null 2>&1; then falla "validar aceptó una prueba aprobada sin quién ni fecha"; fi
+          sed -i 's/| aprobada | | | |$/| aprobada | Cliente | 2026-12-21 | captura |/' "$A"
+          python scripts/validar.py >/dev/null && python scripts/generar.py >/dev/null
+          grep -q '\*\*aceptado\*\*' contenido/_generado/trazabilidad.md || falla "la matriz no muestra aceptado"
+          # factibilidad: veredicto inválido y no-viable sin marcar en el prototipo
+          sed -i '/^| <!-- Ejemplo/a | Campo de salud | RF01 | no-viable | legal: consentimiento sensible | Asesor | No se recaba | T01 | |' "$F"
+          if python scripts/validar.py >/dev/null 2>&1; then falla "validar aceptó un no-viable sin decir cómo quedó en el prototipo"; fi
+          sed -i 's/| T01 | |$/| T01 | quitada |/' "$F"
+          python scripts/validar.py >/dev/null && python scripts/generar.py >/dev/null
+          grep -q 'no-viable' contenido/_generado/trazabilidad.md || falla "la matriz no muestra la factibilidad"
+          NO_MKDOCS_2_WARNING=1 python -m mkdocs build --strict -q
+          echo "cliente: OK"
       - name: Imagen Docker (coolify)
         if: matrix.deploy == 'coolify'
         working-directory: ${{ runner.temp }}/docs

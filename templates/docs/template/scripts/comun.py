@@ -206,3 +206,141 @@ def configurar_salida() -> None:
             flujo.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+
+
+# ------------------------------------------------- documentos del cliente
+#
+# contenido/cliente/ (pregunta `cliente` de la plantilla; docs/17 de
+# dev-plantillas) no lleva frontmatter: lo escribe o lo revisa el cliente. Lo
+# que se valida y se cruza (RF, pruebas T, bloqueadores B, factibilidad) sigue
+# un formato fijo y simple:
+#   requerimientos.md  `## RF01. Título` + `- **Responsable:** …` + `- **Bloqueadores:** B01, B02 | ninguno`
+#   aceptacion.md      filas de tabla `| T01 | RF01, RF03 | qué | estado | ejecutó | fecha | evidencia |`
+#   lanzamiento.md     filas de tabla `| B01 | qué falta | responsable | antes de | estado | resuelto por | fecha |`
+#   factibilidad.md    filas de tabla `| función | RF | veredicto | condición | resuelve | versión mínima | prueba bloqueada | prototipo |`
+
+CLIENTE = CONTENIDO / "cliente"
+RE_ID_RF = re.compile(r"^RF\d{2,3}$")
+RE_ID_T = re.compile(r"^T\d{2,3}$")
+RE_ID_B = re.compile(r"^B\d{2,3}$")
+RE_TITULO_RF = re.compile(r"^##\s+(RF\d{2,3})\b[.:)]?\s*(.*?)\s*$", re.MULTILINE)
+RE_CAMPO_RF = re.compile(r"^\s*[-*]?\s*\*\*(Responsable|Bloqueadores):?\*\*:?\s*(.*?)\s*$", re.MULTILINE | re.IGNORECASE)
+RE_COMENTARIO = re.compile(r"<!--.*?-->", re.DOTALL)
+RE_BLOQUE_CODIGO = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.DOTALL | re.MULTILINE)
+RE_IDS = re.compile(r"\b(?:RF|T|B)\d{2,3}\b")
+
+ESTADOS_PRUEBA = ["pendiente", "aprobada", "falla", "excepcion", "no-aplica"]
+PRUEBA_CERRADA = {"aprobada", "excepcion", "no-aplica"}  # cuentan para la puerta de aceptación
+ESTADOS_BLOQUEADOR = ["pendiente", "resuelto"]
+VEREDICTOS = ["viable", "con-condicion", "no-viable"]
+TIPOS_CONDICION = ["legal", "regla-de-negocio", "costo-o-tercero", "tecnica"]
+# Texto de relleno que cuenta como «sin completar» en un campo del cliente.
+RE_SIN_DATO = re.compile(r"^(|-|—|\?|<.*>|\[.*\]|por definir|pendiente|tbd|todo)$", re.IGNORECASE)
+
+
+@dataclass
+class Fila:
+    """Una fila de tabla de un documento del cliente."""
+
+    archivo: str  # relativo a la raíz, con /
+    linea: int
+    celdas: list[str]
+
+    def celda(self, i: int) -> str:
+        return self.celdas[i] if i < len(self.celdas) else ""
+
+
+@dataclass
+class Requerimiento:
+    id: str
+    titulo: str
+    archivo: str
+    linea: int
+    responsable: str = ""
+    bloqueadores_texto: str = ""
+
+    @property
+    def bloqueadores(self) -> list[str]:
+        return ids_de(self.bloqueadores_texto, RE_ID_B)
+
+
+def sin_dato(texto: str) -> bool:
+    return bool(RE_SIN_DATO.match(texto.strip()))
+
+
+def ids_de(texto: str, patron: re.Pattern) -> list[str]:
+    """`RF01, RF03` -> ['RF01', 'RF03'] (en orden, sin repetir), sólo los de `patron`."""
+    vistos: list[str] = []
+    for t in RE_IDS.findall(texto or ""):
+        if patron.match(t) and t not in vistos:
+            vistos.append(t)
+    return vistos
+
+
+def _texto_cliente(nombre: str) -> tuple[str, str] | None:
+    ruta = CLIENTE / nombre
+    if not ruta.is_file():
+        return None
+    texto = ruta.read_text(encoding="utf-8")
+    # Los comentarios HTML son instrucciones de la plantilla: no cuentan, pero
+    # se conservan los saltos de línea para que los números de línea sigan bien.
+    texto = RE_COMENTARIO.sub(lambda m: "\n" * m.group(0).count("\n"), texto)
+    # Los bloques de código son ejemplos de formato: tampoco cuentan.
+    texto = RE_BLOQUE_CODIGO.sub(lambda m: "\n" * m.group(0).count("\n"), texto)
+    return ruta.relative_to(RAIZ).as_posix(), texto
+
+
+def _celdas(linea: str) -> list[str]:
+    """`| a | b \\| c |` -> ['a', 'b | c']."""
+    cuerpo = linea.strip()
+    cuerpo = cuerpo[1:] if cuerpo.startswith("|") else cuerpo
+    cuerpo = cuerpo[:-1] if cuerpo.endswith("|") and not cuerpo.endswith("\\|") else cuerpo
+    partes = re.split(r"(?<!\\)\|", cuerpo)
+    return [p.strip().replace("\\|", "|") for p in partes]
+
+
+def filas_cliente(nombre: str, patron_id: re.Pattern | None) -> list[Fila]:
+    """Filas de tabla de contenido/cliente/<nombre> cuya primera celda cumple
+    `patron_id` (o, sin patrón, todas las que no son encabezado ni separador)."""
+    leido = _texto_cliente(nombre)
+    if leido is None:
+        return []
+    archivo, texto = leido
+    filas = []
+    for n, linea in enumerate(texto.splitlines(), start=1):
+        if not linea.lstrip().startswith("|"):
+            continue
+        celdas = _celdas(linea)
+        if not celdas or re.fullmatch(r"[\s:|-]*", linea.strip().replace("|", "")):
+            continue
+        primera = celdas[0].strip("*` ")
+        if patron_id is not None and not patron_id.match(primera):
+            continue
+        celdas[0] = primera
+        filas.append(Fila(archivo, n, celdas))
+    return filas
+
+
+def requerimientos() -> list[Requerimiento]:
+    leido = _texto_cliente("requerimientos.md")
+    if leido is None:
+        return []
+    archivo, texto = leido
+    titulos = list(RE_TITULO_RF.finditer(texto))
+    lista = []
+    for i, m in enumerate(titulos):
+        fin = titulos[i + 1].start() if i + 1 < len(titulos) else len(texto)
+        siguiente = re.search(r"^#{1,2}\s", texto[m.end() : fin], re.MULTILINE)
+        seccion = texto[m.end() : m.end() + siguiente.start()] if siguiente else texto[m.end() : fin]
+        rf = Requerimiento(m.group(1), m.group(2), archivo, texto.count("\n", 0, m.start()) + 1)
+        for campo in RE_CAMPO_RF.finditer(seccion):
+            if campo.group(1).lower() == "responsable":
+                rf.responsable = campo.group(2)
+            else:
+                rf.bloqueadores_texto = campo.group(2)
+        lista.append(rf)
+    return lista
+
+
+def hay_cliente() -> bool:
+    return CLIENTE.is_dir()
