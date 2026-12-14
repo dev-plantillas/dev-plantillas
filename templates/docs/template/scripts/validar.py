@@ -16,6 +16,11 @@ Comprueba:
   - diseños: carpeta kebab con diseno.md, versiones v1, v2, ...; un diseño
     `aprobado` apunta a una versión que existe y tiene archivos; un issue que
     pasa a `en-curso` o `resuelto` sólo puede implementar diseños aprobados;
+  - documentos del cliente (contenido/cliente/, docs/17 de dev-plantillas): que
+    los `rf` de los issues existan en requerimientos.md, que un issue en-curso o
+    resuelto sólo cite RF con responsable y bloqueadores, y el formato de las
+    pruebas T (aceptacion.md), los bloqueadores B (lanzamiento.md) y la
+    factibilidad;
   - sólo si REGISTRO_E2E apunta al registro de la suite e2e (scripts/escenarios.py):
     que un issue `resuelto` no tenga escenarios CU-<id>-<n> sin test o que no
     estén en verde (✅) en el registro.
@@ -39,6 +44,7 @@ from jsonschema.exceptions import best_match
 
 import escenarios
 
+import comun
 from comun import (
     CONTENIDO,
     ESQUEMAS,
@@ -118,6 +124,8 @@ def _problema(error, meta: dict) -> str:
             formato = "fecha absoluta AAAA-MM-DD"
         elif val.startswith("^[a-z][a-z0-9]*(-"):
             formato = "kebab-case (minúsculas, dígitos y guiones)"
+        elif val.startswith("^RF"):
+            formato = "RF y 2 o 3 dígitos, ej. RF03"
         else:
             formato = val
         msg = f"{json.dumps(inst, ensure_ascii=False)} no cumple el formato: {formato}"
@@ -407,6 +415,126 @@ def validar_referencias(docs: list[Documento], rep: Reporte) -> None:
                 ref(d, "issues", i, issues, "el issue")
 
 
+def validar_cliente(docs: list[Documento], rep: Reporte) -> None:
+    """Documentos del cliente: RF, pruebas T, bloqueadores B y factibilidad, y
+    los `rf` de los issues (docs/17 de dev-plantillas)."""
+    issues = por_tipo(docs, "issue")
+    req = comun.requerimientos()
+    rfs = {r.id: r for r in req}
+    archivo_req = "contenido/cliente/requerimientos.md"
+
+    for d in issues:
+        citados = _lista(d.meta.get("rf"))
+        if citados and not comun.hay_cliente():
+            rep.error(d.rel, "rf", "este repo no tiene contenido/cliente/requerimientos.md (pregunta `cliente` de la plantilla)")
+            continue
+        for ident in citados:
+            if not isinstance(ident, str):
+                continue
+            rf = rfs.get(ident)
+            if rf is None:
+                rep.error(d.rel, "rf", f'"{ident}" no existe en {archivo_req} (falta su sección «## {ident}. Título»)')
+            elif d.meta.get("estado") in ("en-curso", "resuelto") and (
+                comun.sin_dato(rf.responsable) or comun.sin_dato(rf.bloqueadores_texto)
+            ):
+                rep.error(
+                    d.rel,
+                    "rf",
+                    f"{ident} no tiene responsable y bloqueadores (o «ninguno») en {archivo_req}: "
+                    f"un issue {d.meta['estado']} sólo implementa RF que pasaron la puerta de requerimientos",
+                )
+    if not comun.hay_cliente():
+        return
+
+    pruebas = comun.filas_cliente("aceptacion.md", comun.RE_ID_T)
+    bloqueadores = comun.filas_cliente("lanzamiento.md", comun.RE_ID_B)
+    ids_b = {f.celda(0) for f in bloqueadores}
+
+    def donde(f) -> str:
+        return f"{f.archivo}:{f.linea}"
+
+    def duplicados(elementos, nombre) -> None:
+        vistos: dict[str, str] = {}
+        for ident, lugar in elementos:
+            if ident in vistos:
+                rep.error(lugar, "id", f"{nombre} {ident} duplicado (también en {vistos[ident]})")
+            else:
+                vistos[ident] = lugar
+
+    def rf_existentes(lugar: str, texto: str, obligatorio: bool) -> None:
+        ids = comun.ids_de(texto, comun.RE_ID_RF)
+        if obligatorio and not ids:
+            rep.error(lugar, "RF", "sin RF: cada fila cita al menos un requerimiento (RF01, …)")
+        for ident in ids:
+            if ident not in rfs:
+                rep.error(lugar, "RF", f'"{ident}" no existe en {archivo_req}')
+
+    duplicados(((r.id, f"{r.archivo}:{r.linea}") for r in req), "requerimiento")
+    for r in req:
+        lugar = f"{r.archivo}:{r.linea}"
+        if comun.sin_dato(r.responsable):
+            rep.aviso(lugar, r.id, "sin «**Responsable:**»: completarlo antes de que un issue que lo cite pase a en-curso")
+        if comun.sin_dato(r.bloqueadores_texto):
+            rep.aviso(lugar, r.id, "sin «**Bloqueadores:**» (ids de lanzamiento.md o «ninguno»)")
+        elif r.bloqueadores_texto.strip().lower().rstrip(".") != "ninguno":
+            if not r.bloqueadores:
+                rep.error(lugar, r.id, f'bloqueadores "{r.bloqueadores_texto}": escribir ids de lanzamiento.md (B01, B02) o «ninguno»')
+            for b in r.bloqueadores:
+                if b not in ids_b:
+                    rep.error(lugar, r.id, f'el bloqueador "{b}" no existe en contenido/cliente/lanzamiento.md')
+
+    # aceptacion.md: | T01 | RF | qué | estado | ejecutó | fecha | evidencia |
+    duplicados(((f.celda(0), donde(f)) for f in pruebas), "la prueba")
+    for f in pruebas:
+        lugar, estado = donde(f), f.celda(3).strip("` ").lower()
+        rf_existentes(lugar, f.celda(1), obligatorio=True)
+        if estado not in comun.ESTADOS_PRUEBA:
+            rep.error(lugar, f.celda(0), f'estado "{f.celda(3)}" no permitido; opciones: {", ".join(comun.ESTADOS_PRUEBA)}')
+            continue
+        if estado in ("aprobada", "falla", "excepcion"):
+            if comun.sin_dato(f.celda(4)):
+                rep.error(lugar, f.celda(0), f"{estado} sin quién la ejecutó (columna «Ejecutó»)")
+            if not RE_FECHA.match(f.celda(5)):
+                rep.error(lugar, f.celda(0), f"{estado} sin fecha AAAA-MM-DD (columna «Fecha»)")
+        if estado in ("excepcion", "no-aplica") and comun.sin_dato(f.celda(6)):
+            rep.error(lugar, f.celda(0), f"{estado} sin motivo (columna «Evidencia»)")
+
+    # lanzamiento.md: | B01 | qué falta | responsable | antes de | estado | resuelto por | fecha |
+    duplicados(((f.celda(0), donde(f)) for f in bloqueadores), "el bloqueador")
+    for f in bloqueadores:
+        lugar, estado = donde(f), f.celda(4).strip("` ").lower()
+        if comun.sin_dato(f.celda(2)):
+            rep.error(lugar, f.celda(0), "sin responsable: cada bloqueador lo resuelve alguien con nombre (o rol)")
+        if estado not in comun.ESTADOS_BLOQUEADOR:
+            rep.error(lugar, f.celda(0), f'estado "{f.celda(4)}" no permitido; opciones: {", ".join(comun.ESTADOS_BLOQUEADOR)}')
+        elif estado == "resuelto":
+            if comun.sin_dato(f.celda(5)):
+                rep.error(lugar, f.celda(0), "resuelto sin quién lo resolvió (columna «Resuelto por»)")
+            if not RE_FECHA.match(f.celda(6)):
+                rep.error(lugar, f.celda(0), "resuelto sin fecha AAAA-MM-DD (columna «Fecha»)")
+
+    # factibilidad.md: | función | RF | veredicto | condición | resuelve | versión mínima | prueba bloqueada | prototipo |
+    for f in comun.filas_cliente("factibilidad.md", None):
+        if len(f.celdas) < 8 or f.celda(0).lower() == "función" or comun.sin_dato(f.celda(0)):
+            continue  # otras tablas, encabezado o fila de ejemplo vacía
+        lugar, veredicto = donde(f), f.celda(2).strip("` ").lower()
+        rf_existentes(lugar, f.celda(1), obligatorio=False)
+        if veredicto not in comun.VEREDICTOS:
+            rep.error(lugar, "veredicto", f'"{f.celda(2)}" no permitido; opciones: {", ".join(comun.VEREDICTOS)}')
+        elif veredicto == "con-condicion":
+            tipo = f.celda(3).split(":", 1)[0].strip("` ").lower()
+            if tipo not in comun.TIPOS_CONDICION:
+                rep.error(lugar, "condición", f'empieza con el tipo y «:»; tipos: {", ".join(comun.TIPOS_CONDICION)}')
+            if comun.sin_dato(f.celda(4)):
+                rep.error(lugar, "resuelve", "con-condicion sin quién la resuelve")
+        elif veredicto == "no-viable" and comun.sin_dato(f.celda(7)):
+            rep.error(lugar, "prototipo", "no-viable sin decir cómo quedó en el prototipo (quitada, marcada «Próximamente»…)")
+        for t in comun.ids_de(f.celda(6), comun.RE_ID_T):
+            if t not in {p.celda(0) for p in pruebas}:
+                rep.error(lugar, "prueba bloqueada", f'"{t}" no existe en contenido/cliente/aceptacion.md')
+
+
+RE_FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 RE_VERIFICACION = re.compile(r"^##\s+Verificaci[oó]n\b.*$", re.MULTILINE)
 
 
@@ -468,6 +596,7 @@ def main() -> int:
     validar_duplicados(docs, rep)
     validar_referencias(docs, rep)
     validar_verificacion(docs, rep)
+    validar_cliente(docs, rep)
     validar_escenarios(docs, rep)
 
     for archivo, campo, problema in sorted(rep.avisos):

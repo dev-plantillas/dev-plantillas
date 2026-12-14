@@ -56,6 +56,7 @@ docs/
 │   ├── runbooks/                 ← deploy, rollback, migraciones, incidentes
 │   ├── postmortems/AAAA-MM-DD-<slug>.md
 │   ├── casos-de-uso/
+│   ├── cliente/                  ← (pregunta `cliente`) cuestionario, factibilidad, requerimientos RF, aceptación T, lanzamiento B (docs/17)
 │   ├── releases/vX.Y.Z.md        ← una nota por release
 │   └── _generado/                ← índices: NADIE los edita a mano
 ├── _plantillas/                  ← issue, plan, adr, runbook, postmortem, release, servicio
@@ -85,6 +86,7 @@ resuelto: null
 relacionados: [37]
 tracker: RND-42           # opcional: clave del issue en el tracker (docs/03 §6)
 disenos: [detalle-de-pedido]   # opcional: diseños que implementa; aprobados para pasar a en-curso
+rf: [RF03, RF06]          # opcional: requerimientos del cliente (contenido/cliente/requerimientos.md, docs/17)
 ---
 ```
 
@@ -207,6 +209,7 @@ cada release es un archivo propio y el tablero de rollout se **genera**.
 | `adr.md` | Índice de decisiones con su estado |
 | `servicios.md` | Mapa de servicios + diagrama Mermaid de dependencias (desde `depende_de`) |
 | `rollout.md` | Qué versión de cada servicio está en QA y en prod, según las releases |
+| `trazabilidad.md` | (con `cliente/`) Por RF: issues que lo citan, pruebas T, bloqueadores B, factibilidad y estado; arriba, qué falta para lanzar (`docs/17`) |
 
 Reglas:
 
@@ -293,6 +296,7 @@ obsidian:        true | false
 deploy_target:   firebase-hosting | coolify | ninguno
 ci_provider:     gitlab | github
 aprobador_disenos: @mi-org/diseno        # CODEOWNERS de contenido/disenos/ (por defecto, el dueño)
+cliente:         true | false            # contenido/cliente/ y la trazabilidad (docs/17)
 ```
 
 Contenido inicial generado: `index.md`, `plataforma/` con un mapa de servicios

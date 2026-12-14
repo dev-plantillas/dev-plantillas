@@ -221,18 +221,20 @@ no se lanza por presión de calendario.
 
 La matriz es una página **generada** del repo de docs
 (`_generado/trazabilidad.md`, `make generar`). Nadie la edita a mano: sale de
-los `rf` de los issues, de las T de `aceptacion.md` y de los B de
-`lanzamiento.md`.
+los RF de `requerimientos.md`, de los `rf` de los issues, de las T de
+`aceptacion.md`, de los B de `lanzamiento.md` y de `factibilidad.md`. Arriba
+resume qué falta para lanzar: bloqueadores pendientes, pruebas sin cerrar y RF
+sin responsable.
 
-| RF | Issues | Pruebas | Bloqueadores | Estado |
-|---|---|---|---|---|
-| RF03 Compra | 012 ✔, 015 ▶ | T05 ✔, T10 · | — | en desarrollo |
-| RF06 Pagos | 018 ✔ | T13 ✔, T14 ✔ | B02 pendiente | bloqueado: B02 |
+| RF | Issues | Pruebas | Bloqueadores | Factibilidad | Estado |
+|---|---|---|---|---|---|
+| RF03 Compra | 012 resuelto, 015 en-curso | T05 aprobada, T10 pendiente | — | viable | en desarrollo |
+| RF06 Pagos | 018 resuelto | T13 aprobada, T14 aprobada | B02 pendiente | con-condicion | bloqueado: B02 |
 
 | Estado | Cuándo |
 |---|---|
 | `pendiente` | Ningún issue empezó |
-| `en desarrollo` | Algún issue está en curso, o alguno sigue abierto |
+| `en desarrollo` | Algún issue empezó (en curso, bloqueado o resuelto) y no todos están resueltos |
 | `en QA` | Todos sus issues están resueltos y falta la aceptación de alguna T |
 | `aceptado` | Todas sus T están `aprobada`, `excepcion` o `no-aplica` |
 | `bloqueado: B…` | Tiene un bloqueador pendiente (manda sobre los demás estados) |

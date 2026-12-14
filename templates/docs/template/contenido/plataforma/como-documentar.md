@@ -65,11 +65,14 @@ logs) puede ir en la misma carpeta.
 | `resuelto` | `null` hasta que se resuelve; después la fecha |
 | `relacionados` | Números de otros issues |
 | `disenos` | (opcional) Diseños que implementa: carpetas de `disenos/`, aprobados |
+| `rf` | (opcional) Requerimientos del cliente que implementa (`RF03`), si el repo tiene `cliente/` |
 
 Para pasar a `en-curso`, `area` y `repos` tienen que estar completos. Para pasar
 a `resuelto`, la sección **Verificación** tiene que tener fecha, comandos y
 commits (la escribe `/verificar`). Si el issue tiene `disenos`, para pasar a
-`en-curso` todos tienen que estar aprobados.
+`en-curso` todos tienen que estar aprobados. Si el issue tiene `rf`, cada RF
+tiene que existir en `cliente/requerimientos.md` y, para pasar a `en-curso`,
+tener **Responsable** y **Bloqueadores**.
 
 ## Diseños
 
@@ -131,3 +134,26 @@ archivo de estado compartido que actualizar.
 | `make generar` + `git diff --exit-code` | `_generado/` desactualizado o editado a mano |
 | `make construir` | Enlace interno roto |
 | lychee (sólo rama principal) | Enlace externo roto |
+
+## Cliente
+
+Sólo en proyectos para un cliente (pregunta `cliente` de la plantilla):
+`cliente/` reúne lo que el cliente pide, decide y acepta, según el ciclo de un
+proyecto (`docs/17` de dev-plantillas). No lleva frontmatter: lo lee o lo
+escribe el cliente. Lo que se cruza con los issues sigue un formato fijo, que
+valida `make validar`:
+
+| Documento | Formato | Qué valida |
+|---|---|---|
+| `requerimientos.md` | `## RF01. Título` + `- **Responsable:** …` + `- **Bloqueadores:** B01, B02` o `ninguno` | Ids sin repetir; bloqueadores que existen; un issue `en-curso` sólo con RF completos |
+| `aceptacion.md` | Tabla: Prueba · RF · Qué se comprueba · Estado · Ejecutó · Fecha · Evidencia | Estados `pendiente`, `aprobada`, `falla`, `excepcion` y `no-aplica`; RF que existen; quién y cuándo, si se ejecutó; motivo, si es excepción o no aplica |
+| `lanzamiento.md` | Tabla: Bloqueador · Qué falta · Responsable · Antes de · Estado · Resuelto por · Fecha | Responsable siempre; `resuelto` con quién y fecha |
+| `factibilidad.md` | Tabla: Función · RF · Veredicto · Condición · Resuelve · Versión mínima · Prueba bloqueada · Prototipo | Veredicto `viable`, `con-condicion` o `no-viable`; la condición empieza con su tipo (`legal:`, `regla-de-negocio:`, `costo-o-tercero:` o `tecnica:`); un `no-viable` dice cómo quedó en el prototipo |
+
+`make generar` cruza todo en `_generado/trazabilidad.md` (menú Cliente ›
+Trazabilidad): por RF, sus
+issues, pruebas, bloqueadores, factibilidad y estado (pendiente, en
+desarrollo, en QA, aceptado o bloqueado), y arriba «¿qué falta para lanzar?».
+
+Lo que se lee como comentario HTML (`<!-- … -->`) o como bloque de código no
+cuenta: son instrucciones y ejemplos de la plantilla.
