@@ -7,7 +7,7 @@
 // Escribe en --salida: <pagina>-<ancho>.png (página completa), <pagina>-<ancho>-pantalla.png
 // (primera pantalla), <pagina>-<ancho>-corte-N.png (cortes de 1500 px si la página mide más
 // de dos pantallas), axe.json y resumen.md.
-// Exit 0 = sin violaciones serias o críticas, 1 = las hay, 2 = error de uso.
+// Exit 0 = sin violaciones serias o críticas, 1 = las hay o alguna URL no cargó, 2 = error de uso.
 
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -185,7 +185,6 @@ try {
       } catch (e) {
         resultados.push({ url, ancho, archivo: null, error: String(e.message ?? e).split('\n')[0] });
         console.log(`ERROR ${url} @${ancho}px: ${String(e.message ?? e).split('\n')[0]}`);
-        serias++;
       } finally {
         await context.close();
       }
@@ -245,5 +244,13 @@ for (const tipo of Object.keys(TITULOS)) {
   }
 }
 writeFileSync(join(opts.salida, 'resumen.md'), md.join('\n') + '\n');
-console.log(`RESULT ${serias ? 'FAIL' : 'PASS'} ${resultados.length} capturas · ${serias} violaciones serias o críticas · ${opts.salida}`);
-process.exit(serias ? 1 : 0);
+// Una URL que no cargó no es una violación de axe: se cuenta aparte.
+const sinCargar = resultados.length - capturas.length;
+const urlsSinCargar = new Set(resultados.filter((r) => r.error).map((r) => r.url)).size;
+const falla = serias > 0 || sinCargar > 0;
+const partes = [`${capturas.length} de ${resultados.length} capturas`];
+if (sinCargar) partes.push(`${sinCargar} sin cargar (${urlsSinCargar} ${urlsSinCargar === 1 ? 'URL' : 'URLs'})`);
+partes.push(`${serias} violaciones serias o críticas`);
+if (!capturas.length) partes.push('¿está arriba el servidor?');
+console.log(`RESULT ${falla ? 'FAIL' : 'PASS'} ${partes.join(' · ')} · ${opts.salida}`);
+process.exit(falla ? 1 : 0);
