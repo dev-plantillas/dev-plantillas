@@ -249,7 +249,7 @@ de `dev-plantillas` y `publish-template.sh` antes de publicar.
 | `gitignore` | Bloque `# >>> base común` … `# <<< base común` **al principio** del `.gitignore` |
 | `gitlab/include.yml` | Mismo bloque en `.gitlab-ci.yml`, antes de la primera clave (`include: local: .gitlab/base.gitlab-ci.yml`) |
 | `copier-preguntas.yml` | Mismo bloque al final de `copier.yml`; el default de `dueño` es por plantilla (`DUEÑO_DEFAULT` en el script) |
-| `claude-settings.json` | Agrega a `.claude/settings.json` los permisos que falten (`pre-commit run`, `gitleaks git`, lectura del tracker por MCP, …; deny de lectura de `*.pem`, `*.key`, keystores) |
+| `claude-settings.json` | Agrega a `.claude/settings.json` los permisos que falten (`pre-commit run`, `gitleaks git`, lectura del tracker por MCP, push a ramas `feat/`, `fix/`, `docs/` y `chore/`, y `gh`/`glab` para crear y ver PR/MR, issues y CI; deny de lectura de `*.pem`, `*.key`, keystores y de push a `main`, force, borrar ramas, tags `prod-v*` y merge o aprobación de PR/MR, que siguen siendo de una persona). Una plantilla no prohíbe `git push` entero: un deny le gana a cualquier allow y deja a las sesiones sin poder subir sus ramas |
 | `CLAUDE.md` | Copia tal cual: `@AGENTS.md` + lo propio de Claude Code. El contexto del repo es el `template/AGENTS.md(.jinja)` de cada plantilla; el script falla si falta o si queda un `CLAUDE.md.jinja` (`docs/03` §8) |
 | `mcp.json.jinja` | Copia como `.mcp.json.jinja`: servidores MCP del proyecto, vacío o con el tracker según `tracker_mcp` (`docs/15` §4) |
 
