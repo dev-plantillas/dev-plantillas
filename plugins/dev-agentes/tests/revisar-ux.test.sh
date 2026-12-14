@@ -46,6 +46,51 @@ check "gemini: DEV_AGENTES_NO_GEMINI=1 → SKIP"    '[ "$codigo" = 3 ] && [[ "$s
 bash "$SKILL/gemini-critica.sh" --salida "$SALIDA/g.md" 2>/dev/null; codigo=$?
 check "gemini: sin capturas → exit 2"             '[ "$codigo" = 2 ]'
 
+# Servidor caído: el resumen no inventa capturas ni violaciones.
+salida="$(bash "$SKILL/capturas.sh" --salida "$SALIDA/caido" http://127.0.0.1:59999/ http://127.0.0.1:59999/otra 2>&1)"; codigo=$?
+check "servidor caído: exit 1"                    '[ "$codigo" = 1 ]'
+check "servidor caído: 0 de 6 capturas · 6 sin cargar" "grep -q 'RESULT FAIL 0 de 6 capturas · 6 sin cargar (2 URLs) · 0 violaciones' <<<\"\$salida\""
+check "servidor caído: sugiere revisar el servidor" "grep -q '¿está arriba el servidor?' <<<\"\$salida\""
+check "con capturas: no cuenta URLs sin cargar"   "grep -q 'RESULT FAIL 3 de 3 capturas · [1-9][0-9]* violaciones' '$SALIDA/log.txt'"
+
+# Gemini con un binario falso (tests/fake-gemini): agrupa por página, prompt y salida.
+FG="$AQUI/fake-gemini/gemini"
+G="$SALIDA/g"; mkdir -p "$G"
+for f in inicio-375-pantalla inicio-1440-pantalla inicio-375-corte-1 blog_post-375-pantalla; do echo x > "$G/$f.png"; done
+export FAKE_GEMINI_LOG="$SALIDA/gemini.log"
+salida="$(GEMINI_BIN="$FG" bash "$SKILL/gemini-critica.sh" --contexto "QA; los chips no son interactivos" --salida "$G/gemini.md" "$G"/*.png 2>/dev/null)"; codigo=$?
+GM="$G/gemini.md"; GL="$FAKE_GEMINI_LOG"
+check "gemini: OK, exit 0"                        '[ "$codigo" = 0 ] && [[ "$salida" == "OK gemini: crítica de 2 de 2 páginas"* ]]'
+check "gemini: una llamada por página"            "[ \"\$(grep -c '^=== llamada' '$GL')\" = 2 ]"
+check "gemini: no mezcla páginas en una llamada"  "grep '^Imágenes:' '$GL' | grep -q '^Imágenes: @blog_post-375-pantalla.png\$' && grep '^Imágenes:' '$GL' | grep 'inicio-375-corte-1' | grep -vq blog_post"
+check "gemini: prompt dice que axe midió contraste y áreas táctiles" "grep -q 'contraste de color y el tamaño de las áreas táctiles ya los midieron axe' '$GL'"
+check "gemini: prompt avisa que -pantalla es sólo la primera pantalla" "grep -q 'pantalla.png es sólo la primera pantalla' '$GL' && grep -q 'no lo reportes como ausente' '$GL'"
+check "gemini: prompt explica los cortes"         "grep -q 'corte-N.png son tramos sucesivos' '$GL'"
+check "gemini: prompt no supone qué es interactivo" "grep -q 'No sabes qué es interactivo' '$GL' && grep -q 'los chips no son interactivos' '$GL'"
+check "gemini: 1.ª línea con modelo y versión del CLI" "head -1 '$GM' | grep -q '^Gemini: gemini-pro-falso · Gemini CLI 0.99.0 · [0-9-]* · 2 de 2 páginas\$'"
+check "gemini: una sección por página"            "grep -q '^## inicio\$' '$GM' && grep -q '^## blog_post\$' '$GM'"
+check "gemini: sin preámbulo"                     "! grep -q 'Aquí tienes' '$GM'"
+check "gemini: sin avisos del CLI"                "! grep -q 'Ripgrep' '$GM'"
+check "gemini: los 5 encabezados como ###"        "[ \"\$(grep -cE '^### [1-5]\\. ' '$GM')\" = 10 ] && ! grep -qE '^(#|##) [0-9]|^\\*\\*[0-9]' '$GM'"
+check "gemini: otros encabezados como ####"       "grep -q '^#### Detalle\$' '$GM'"
+check "gemini: sin espacios al final ni blancos dobles" "! grep -q ' \$' '$GM' && ! awk 'p==\"\" && \$0==\"\" && NR>1 {f=1} {p=\$0} END {exit !f}' '$GM'"
+salida="$(FAKE_GEMINI_MODO=falla-«blog_post» GEMINI_BIN="$FG" bash "$SKILL/gemini-critica.sh" --salida "$G/g2.md" "$G"/*.png 2>/dev/null)"; codigo=$?
+check "gemini: falla una página → exit 0 y su sección dice SKIP" '[ "$codigo" = 0 ] && sed -n "/^## blog_post/,\$p" "$G/g2.md" | grep -q "^SKIP gemini: falló la llamada para blog_post (\[API Error: 402"'
+check "gemini: cabecera cuenta 1 de 2 páginas"    "head -1 '$G/g2.md' | grep -q '1 de 2 páginas'"
+rm -f "$G/g3.md"
+salida="$(FAKE_GEMINI_MODO=falla GEMINI_BIN="$FG" bash "$SKILL/gemini-critica.sh" --salida "$G/g3.md" "$G"/*.png 2>/dev/null)"; codigo=$?
+check "gemini: fallan todas → SKIP, exit 3, sin .md" '[ "$codigo" = 3 ] && [[ "$salida" == *"SKIP gemini: falló la llamada (["*"402"* ]] && [ ! -e "$G/g3.md" ]'
+check "gemini: el SKIP apunta a gemini-api-key"   '[[ "$salida" == *"gemini-api-key"* ]]'
+
+# Lo que el piloto pidió documentar (skill §5 y docs/16 §6).
+SK="$AQUI/../skills/revisar-ux/SKILL.md"; D16="$AQUI/../../../docs/16-diseno-y-ux.md"
+check "skill: contraste de Gemini sin axe se descarta" "grep -q 'violación de axe ni aviso en .resumen.md. \\*\\*se descarta' '$SK'"
+check "skill: --contexto dice qué es interactivo"  "grep -q 'qué es interactivo y qué no' '$SK'"
+check "skill: una llamada por página"              "grep -q 'una llamada por página' '$SK'"
+check "docs/16: selectedType gemini-api-key"       "grep -q 'oauth-personal' '$D16' && grep -q '\"selectedType\": \"gemini-api-key\"' '$D16'"
+check "docs/16: 402 sin saldo"                     "grep -q '402' '$D16'"
+check "docs/16: herdr server stop"                 "grep -q 'herdr server stop' '$D16'"
+
 [ "$fallos" = 0 ] || { echo "--- log de capturas"; cat "$SALIDA/log.txt"; }
 echo "$fallos fallos"
 exit $((fallos > 0))

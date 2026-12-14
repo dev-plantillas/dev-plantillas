@@ -6,8 +6,8 @@
 # Instala playwright y @axe-core/playwright (versiones fijas) una sola vez en
 # una carpeta de caché, fuera del proyecto: no cambia su package.json ni su
 # lockfile. Chromium se baja con `playwright install chromium` si falta.
-# Exit 0 = sin violaciones serias o críticas, 1 = las hay, 2 = error de uso o
-# de instalación.
+# Exit 0 = sin violaciones serias o críticas, 1 = las hay o alguna URL no cargó,
+# 2 = error de uso o de instalación.
 set -euo pipefail
 
 PLAYWRIGHT_VERSION="1.64.0"      # la misma que la plantilla e2e-tests
