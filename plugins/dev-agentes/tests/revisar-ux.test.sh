@@ -25,7 +25,16 @@ check "axe: botón sin nombre"                     "grep -q button-name '$SALIDA
 check "axe: contraste"                            "grep -q color-contrast '$SALIDA/resumen.md'"
 check "desborde a 375 px"                         "grep -q '| 375 | .*❌ [0-9]*px' '$SALIDA/resumen.md'"
 check "sin desborde a 1440 px"                    "grep -qE '\| 1440 \| [^|]*\| ✅ \|' '$SALIDA/resumen.md'"
-check "área táctil de 24 px"                      "grep -q '24×44' '$SALIDA/resumen.md'"
+check "área táctil de 24 px"                      "grep -q 'button.icono. «» 24×44' '$SALIDA/resumen.md'"
+check "primera pantalla a 375 px"                 "[ -s '$SALIDA/pagina-prueba-375-pantalla.png' ]"
+check "cortes de una página larga"                "[ -s '$SALIDA/pagina-prueba-375-corte-1.png' ] && [ -s '$SALIDA/pagina-prueba-375-corte-2.png' ]"
+R="$SALIDA/resumen.md"
+check "2.5.8: paginación pegada → aviso"          "sed -n '/no cumplen WCAG 2.5.8/,/cumplen 2.5.8 pero/p' '$R' | grep -q 'nav\[Páginas\] a. «1»'"
+check "2.5.8: migas espaciadas → recomendación"   "sed -n '/cumplen 2.5.8 pero/,\$p' '$R' | grep -q 'nav\[Migas\] a. «Inicio»'"
+check "deduplica: una línea por componente"       "[ \"\$(grep -c 'button.icono' '$R')\" = 1 ] && grep -q 'en todas las capturas' '$R'"
+check "no cuenta el skip link oculto"             "! grep -q 'Saltar' '$R'"
+check "radio invisible: mide su label"            "! grep -q 'Todos los pedidos' '$R'"
+check "no cuenta enlaces dentro de una frase"     "! grep -q 'reembolsos' '$R'"
 node "$SKILL/capturas.mjs" --salida "$SALIDA" 2>/dev/null; codigo=$?
 check "uso: sin URLs → exit 2"                    '[ "$codigo" = 2 ]'
 

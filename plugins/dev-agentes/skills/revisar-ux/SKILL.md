@@ -37,14 +37,35 @@ bash "<directorio de esta skill>/scripts/capturas.sh" --salida <dir> <url> [url.
   `~/.cache/dev-agentes/revisar-ux` (no toca el `package.json` del proyecto) y
   baja Chromium. Si falla la instalación, repórtalo; no instales otra cosa sin
   preguntar.
-- Escribe `<pagina>-<ancho>.png` (página completa), `axe.json` y `resumen.md`
-  (tabla lista para el PR). Imprime `RESULT PASS|FAIL`: FAIL = violaciones
-  serias o críticas de axe, o una URL que no cargó.
+- Escribe, por página y ancho: `<pagina>-<ancho>.png` (página completa),
+  `<pagina>-<ancho>-pantalla.png` (primera pantalla, del alto del viewport) y,
+  si la página mide más de dos pantallas, `<pagina>-<ancho>-corte-N.png`
+  (cortes de 1500 px). Además `axe.json` y `resumen.md` (tabla lista para el
+  PR). Imprime `RESULT PASS|FAIL`: FAIL = violaciones serias o críticas de axe,
+  o una URL que no cargó.
+- **Áreas táctiles** en `resumen.md`, una línea por componente (lo que se
+  repite en cada página y ancho, como la cabecera y el pie, sale una vez con
+  «en todas las capturas»): controles de menos de 44 px (⚠️), enlaces en línea
+  fuera de una frase (migas, menús) que no cumplen WCAG 2.5.8 —menos de 24 px
+  sin 24 px de espacio— (⚠️) y enlaces en línea que cumplen 2.5.8 pero miden
+  menos de 44 px (recomendación, no bloquea). No cuentan lo oculto o fuera de la
+  página (un skip link hasta recibir foco) ni los enlaces dentro de una frase;
+  un campo con `<label>` se mide con su label. Son avisos: no cambian el exit.
 - `--anchos 320,375,768,1024,1440` si el diseño tiene más cortes.
 
 ## 3. Mira las capturas
 
-Abre **cada** PNG (con Read) y revisa, en este orden:
+Qué abrir (con Read): una captura completa de una página larga se reduce
+hasta no leerse (5.500 px de alto quedan en ~170 px de ancho).
+
+| Para | Abre |
+|---|---|
+| Lo que se ve al entrar: jerarquía, acción principal, textos | `-pantalla.png` de cada ancho |
+| El resto de una página larga | sus `-corte-N.png`, empezando por 375 px |
+| Una página corta (no hay cortes) | la completa `<pagina>-<ancho>.png` |
+| Estructura general, sólo como mapa | la completa, sabiendo que no se lee el texto |
+
+Revisa, en este orden:
 
 1. **Contra el diseño aprobado**: misma estructura, jerarquía y componentes.
    Las diferencias se listan, aunque parezcan mejoras.
@@ -52,7 +73,10 @@ Abre **cada** PNG (con Read) y revisa, en este orden:
    corta ni se encima; a 768 y 1440 el espacio se aprovecha (sin líneas de texto
    de 150 caracteres ni tarjetas estiradas).
 3. **Los 5 estados** (`docs/16` §3): cuáles capturaste, cuáles faltan y si cada
-   uno dice qué pasó y qué hacer.
+   uno dice qué pasó y qué hacer. En un **sitio estático de contenido** (blog,
+   landing, portafolio, sin datos que carguen ni formularios): «estados n/a;
+   revisa la 404» — captura la 404 y comprueba que diga qué pasó y lleve a
+   algún lado. Un formulario de contacto sí tiene error y éxito.
 4. **Textos** (`docs/16` §4): botones con verbo, errores que dicen qué hacer,
    un solo trato (tú o usted).
 5. **Tokens**: en el diff, ningún color, tamaño, radio, sombra ni `z-index`
@@ -63,7 +87,9 @@ Abre **cada** PNG (con Read) y revisa, en este orden:
 ## 4. Heurísticas de Nielsen
 
 Para cada una, ✅ o el hallazgo concreto con captura y zona. No rellenes: si no
-aplica, «n/a».
+aplica, «n/a». En un sitio de contenido sin formularios, la 5 (prevenir
+errores) y la 9 (recuperarse de errores) suelen ser n/a salvo por la 404 y la
+búsqueda; dilo así en vez de inventar un hallazgo.
 
 1. Visibilidad del estado del sistema · 2. Relación con el mundo real (palabras
 del usuario) · 3. Control y libertad (deshacer, cancelar, volver) · 4.
@@ -81,8 +107,12 @@ la pantalla (quién la usa, qué tarea).
 ```bash
 bash "<directorio de esta skill>/scripts/gemini-critica.sh" \
   --contexto "<quién la usa y qué tarea resuelve>" \
-  --salida <dir>/gemini.md <dir>/*.png
+  --salida <dir>/gemini.md <dir>/*-pantalla.png
 ```
+
+  Manda las `-pantalla.png`; si la página es larga, agrega los cortes de 375
+  px. No mandes las completas de páginas largas (Gemini también las reduce) y
+  no pases de ~12 imágenes.
 
 - `SKIP` (exit 3): no hay `gemini`, la credencial no sirve o falló la llamada.
   La revisión sigue sin este paso; en el PR se anota la línea `SKIP` tal cual.
@@ -117,9 +147,18 @@ Agrega (o reemplaza, si ya existe) en la descripción del PR/MR una sección:
 ```
 
 - **Capturas en el PR**: GitHub y GitLab no aceptan imágenes por la API de la
-  descripción. Opciones, en orden: subirlas a mano al comentario (se arrastran
-  al editor; avisa al usuario con las rutas completas de los PNG), o, si el
-  proyecto lo acepta, versionarlas en `docs/` del PR. Nunca a un servicio
-  externo de imágenes.
+  descripción, y un PR con rutas locales (`C:/…/inicio-375.png`) no le sirve a
+  quien revisa. Opciones, en orden:
+  1. Si el proyecto acepta versionarlas: **sólo las `-pantalla.png` de 375 px**
+     (la vista que más se rompe), en una carpeta del PR (p. ej.
+     `docs/revisiones/<n>/`), enlazadas desde la descripción con su ruta en el
+     repo. No versiones las completas ni los cortes: pesan y envejecen.
+  2. Si no: pídele al usuario que las adjunte arrastrándolas al editor del PR,
+     con la lista de rutas completas de los PNG que conviene subir (las
+     `-pantalla.png` y los cortes con hallazgos).
+  3. Mientras no estén adjuntas, la sección dice «capturas pendientes de
+     adjuntar» en vez de rutas locales.
+
+  Nunca a un servicio externo de imágenes.
 - Si hay ❌, ofrece arreglarlos y vuelve a correr la revisión; no los escondas
   en ⚠️.

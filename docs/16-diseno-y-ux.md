@@ -69,7 +69,7 @@ apagado sobre fondo apagado) y `warning` no se usa como color de texto (≈ 2:1)
 | Regla | Mínimo | Cómo se comprueba |
 |---|---|---|
 | **Contraste** WCAG 2.1 AA | Texto 4,5:1 (3:1 si es ≥ 24 px, o ≥ 18,66 px en negrita); iconos, bordes de campos y foco 3:1 | axe (`color-contrast`) en `/revisar-ux` y en los e2e |
-| **Áreas táctiles** | 44 × 44 px en web (WCAG 2.5.5) y 48 × 48 dp en Android, con 8 px entre una y otra. Si el control se ve más chico, el área se agranda con padding o un pseudo-elemento | `capturas.sh` lista los controles visibles menores a 44 px; en Android, el chequeo de accesibilidad de Compose |
+| **Áreas táctiles** | 44 × 44 px en web (WCAG 2.5.5) y 48 × 48 dp en Android, con 8 px entre una y otra. Si el control se ve más chico, el área se agranda con padding o un pseudo-elemento | `capturas.sh` lista los controles visibles menores a 44 px (un campo se mide con su `<label>`). Los enlaces en línea fuera de una frase (migas, menús) se miden con WCAG 2.5.8: menos de 24 px sin 24 px de espacio es aviso, y entre 24 y 44 px, recomendación. Los enlaces dentro de una frase están exentos. En Android, el chequeo de accesibilidad de Compose |
 | **Primero celular** | Se diseña y se programa a 375 px y se expande; sin desborde horizontal en 320–1440 px; la acción principal alcanzable con el pulgar | `capturas.sh` mide el desborde en cada ancho |
 | **Foco y teclado** | Todo se usa con teclado, en orden de lectura, con foco visible (`ring`); un diálogo atrapa el foco y lo devuelve al cerrar | Revisión manual en `/revisar-ux` |
 | **Semántica** | HTML semántico, un `h1`, jerarquía de encabezados, `label` en cada campo, `alt` en imágenes con contenido, nombre accesible en botones de sólo icono | axe |
