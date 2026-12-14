@@ -65,6 +65,10 @@ breaking:
       if [ -n "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" ]; then
         BASE="$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
         git fetch --quiet origin "+refs/heads/${BASE}:refs/heads/${BASE}"
+        # Primer MR del repo: la rama base todavía no tiene .proto.
+        if [ -z "$(git ls-tree -r --name-only "${BASE}" -- proto | grep '\.proto$')" ]; then
+          echo "${BASE} no tiene .proto todavía: nada contra qué comparar."; exit 0
+        fi
         AGAINST=".git#branch=${BASE}"
       else
         PREV="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
