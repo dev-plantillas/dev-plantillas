@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pedidos — página de prueba de revisar-ux</title>
+    <!-- Datos ficticios. Tiene errores a propósito para probar capturas.sh:
+         contraste bajo, un botón sin nombre, un botón de 24 px y una tabla que
+         desborda en celular. -->
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; color: #1a1a1a; }
+      h1 { font-size: 24px; }
+      .tenue { color: #b5b5b5; }
+      .acciones { display: flex; gap: 8px; margin: 16px 0; }
+      button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #ccc; background: #fff; }
+      .icono { min-height: 24px; width: 24px; padding: 0; }
+      table { border-collapse: collapse; width: 900px; }
+      td, th { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pedidos</h1>
+      <p class="tenue">Últimos pedidos de la tienda de prueba</p>
+      <div class="acciones">
+        <button type="button">Crear pedido</button>
+        <button type="button" class="icono"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" /></svg></button>
+      </div>
+      <table>
+        <thead><tr><th>Folio</th><th>Cliente</th><th>Total</th><th>Estado</th><th>Fecha</th></tr></thead>
+        <tbody>
+          <tr><td>P-0001</td><td>Ana Prueba</td><td>$120.00</td><td>Entregado</td><td>2026-12-01</td></tr>
+          <tr><td>P-0002</td><td>Luis Ejemplo</td><td>$85.50</td><td>En camino</td><td>2026-12-02</td></tr>
+          <tr><td>P-0003</td><td>Tienda Demo</td><td>$310.00</td><td>Cancelado</td><td>2026-12-03</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

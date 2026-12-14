@@ -36,6 +36,7 @@ Estado y prioridades: [`ROADMAP.md`](ROADMAP.md).
 | `docs/12-pruebas.md` | Pruebas dentro del flujo de desarrollo (controles por etapa, trazabilidad, bugs e inestables) y especificación de `e2e-tests` |
 | `docs/13-elegir-tecnologia.md` | Qué lenguaje de backend y qué herramienta de front o móvil usar según el problema, y el costo de sumar una tecnología |
 | `docs/14-observabilidad.md` | Trazas, métricas, logs correlacionados, SLOs y alertas con OpenTelemetry (Google o Grafana en Coolify) |
+| `docs/16-diseno-y-ux.md` | Diseño y UX: tokens base y temas, reglas mínimas (contraste AA, áreas táctiles, primero celular, 5 estados, textos), skills `/ux` y `/revisar-ux`, Gemini y Stitch sólo para borradores |
 | `docs/15-mcp.md` | MCP: servidores que consumen los agentes (`.mcp.json`, permisos, seguridad) y cómo un proyecto expone el suyo (opción `mcp: true` del gateway) |
 
 ## Requisitos

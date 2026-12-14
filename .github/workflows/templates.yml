@@ -166,6 +166,10 @@ jobs:
         with: { go-version: stable }
       - name: Tests de hooks
         run: bash plugins/dev-agentes/tests/hooks.test.sh
+      - name: Tests de /revisar-ux (capturas, axe y paso de Gemini)
+        run: |
+          npx -y playwright@1.64.0 install-deps chromium   # librerías del sistema para Chromium
+          bash plugins/dev-agentes/tests/revisar-ux.test.sh
 
   # Proyecto en coolify que migra a cloud-run con copier update: sin conflictos
   # y sigue compilando. Copier necesita la plantilla en un repo git con tags.

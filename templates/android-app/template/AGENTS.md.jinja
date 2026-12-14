@@ -46,6 +46,11 @@ Convention plugins en `build-logic/convention`; versiones SOLO en `gradle/libs.v
   repo de documentación (`docs/contenido/disenos/<slug>/`), el que nombra el issue en `disenos`. No
   se abren otras versiones, borradores ni diseños descartados como referencia; si falta el diseño
   aprobado, se para y se avisa en vez de inventar la interfaz.
+- **Diseño y UX** (`docs/16-diseno-y-ux.md` de dev-plantillas): `/ux` antes de programar y
+  `/revisar-ux` antes del MR/PR. Sólo tokens del design system, los 5 estados (vacío, cargando,
+  error, éxito, parcial), contraste AA, botones con verbo y errores que dicen qué hacer; áreas
+  táctiles de 48 dp; en auto, las reglas de distracción al manejar. Capturas sólo con datos de
+  prueba.
 - **Secretos**: nunca al repo (`.env*`, claves, cuentas de servicio); gitleaks los busca en cada commit (`pre-commit install`) y en el CI, y uno filtrado se rota primero (`SECURITY.md`). Título del MR/PR: `feat(issue-<n>): …` (salvo `chore(deps)`).
 
 ## Agregar una feature

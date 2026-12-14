@@ -54,6 +54,11 @@ Otros: `src/environments` (dev/qa/prod), `src/styles` (base global), `src/types`
   repo de documentación (`docs/contenido/disenos/<slug>/`), el que nombra el issue en `disenos`. No
   se abren otras versiones, borradores ni diseños descartados como referencia; si falta el diseño
   aprobado, se para y se avisa en vez de inventar la interfaz.
+- **Diseño y UX** (`docs/16-diseno-y-ux.md` de dev-plantillas): `/ux` antes de programar y
+  `/revisar-ux` antes del MR/PR (capturas a 375, 768 y 1440 px y axe). Sólo tokens del design
+  system, los 5 estados (vacío, cargando, error, éxito, parcial), contraste AA, botones con verbo y
+  errores que dicen qué hacer; `e2e/accesibilidad.spec.ts` (axe) no se desactiva. Capturas sólo con
+  datos de prueba.
 - **Paquetes privados** desde GitHub Packages: `.npmrc` (versionado, sin token) lee
   `NODE_AUTH_TOKEN`. En local `NODE_AUTH_TOKEN=$(gh auth token) npm ci` (scope `read:packages`); en
   el CI, {{ 'la variable CI/CD' if ci_provider == 'gitlab' else 'el secret' }} `NPM_TOKEN`. Nunca un token escrito en `.npmrc`.
