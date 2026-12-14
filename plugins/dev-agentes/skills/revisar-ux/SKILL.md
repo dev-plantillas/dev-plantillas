@@ -41,8 +41,10 @@ bash "<directorio de esta skill>/scripts/capturas.sh" --salida <dir> <url> [url.
   `<pagina>-<ancho>-pantalla.png` (primera pantalla, del alto del viewport) y,
   si la página mide más de dos pantallas, `<pagina>-<ancho>-corte-N.png`
   (cortes de 1500 px). Además `axe.json` y `resumen.md` (tabla lista para el
-  PR). Imprime `RESULT PASS|FAIL`: FAIL = violaciones serias o críticas de axe,
-  o una URL que no cargó.
+  PR). Imprime `RESULT PASS|FAIL` con cuántas capturas salieron, cuántas no
+  cargaron y cuántas violaciones serias o críticas hay: FAIL = alguna de esas
+  violaciones o una URL que no cargó. «0 de N capturas» = el servidor no está
+  arriba o la URL está mal: arréglalo antes de seguir.
 - **Áreas táctiles** en `resumen.md`, una línea por componente (lo que se
   repite en cada página y ancho, como la cabecera y el pie, sale una vez con
   «en todas las capturas»): controles de menos de 44 px (⚠️), enlaces en línea
@@ -106,27 +108,45 @@ documentación.
 
 Sólo si las capturas tienen datos de prueba (§0). **Escribe tu revisión (§3 y
 §4) antes** y no se la pases: Gemini recibe sólo las imágenes y el contexto de
-la pantalla (quién la usa, qué tarea).
+la pantalla.
 
 ```bash
 bash "<directorio de esta skill>/scripts/gemini-critica.sh" \
-  --contexto "<quién la usa y qué tarea resuelve>" \
-  --salida <dir>/gemini.md <dir>/*-pantalla.png
+  --contexto "<quién la usa, qué tarea resuelve y qué es interactivo>" \
+  --salida <dir>/gemini.md <dir>/*-pantalla.png <dir>/*-375-corte-*.png
 ```
 
-  Manda las `-pantalla.png`; si la página es larga, agrega los cortes de 375
-  px. No mandes las completas de páginas largas (Gemini también las reduce) y
-  no pases de ~12 imágenes.
-
-- `SKIP` (exit 3): no hay `gemini`, la credencial no sirve o falló la llamada.
-  La revisión sigue sin este paso; en el PR se anota la línea `SKIP` tal cual.
-  El login personal de Gemini CLI ya no sirve sin interfaz: hace falta
-  `GEMINI_API_KEY` de pago o Vertex AI en el entorno (`docs/16` §6). No pidas
+- **Contexto**: además de quién y para qué, di **qué es interactivo y qué no**
+  («los chips de categoría son etiquetas, no filtros»; «"Pedir" abre
+  WhatsApp»). Gemini sólo ve imágenes: sin eso marca como defecto un chip que
+  no se puede tocar.
+- **Qué mandar**: las `-pantalla.png` de cada ancho y, si la página es larga,
+  sus cortes de 375 px. El script agrupa por página (el prefijo de
+  `<pagina>-<ancho>-…png`) y hace **una llamada por página**, así que puedes
+  pasar varias páginas de una vez sin que se mezclen. No mandes las completas
+  de páginas largas (Gemini también las reduce) y no pases de ~12 imágenes
+  por página. El prompt le explica que `-pantalla` es sólo la primera pantalla
+  y que los cortes siguen la página, para que no dé por faltante lo que está
+  más abajo. Tarda ~40 s a 1 min por página.
+- **Salida**: la primera línea de `gemini.md` dice modelo, versión del CLI,
+  fecha y cuántas páginas salieron; después, una sección `## <pagina>` con los
+  mismos cinco encabezados `###` (sin el preámbulo del modelo ni los avisos del
+  CLI). Si falló una página, su sección dice `SKIP` y el resto sirve.
+- `SKIP` (exit 3): no hay `gemini` o `node`, la credencial no sirve o fallaron
+  todas las llamadas. La revisión sigue sin este paso; en el PR se anota la
+  línea `SKIP` tal cual. Las causas habituales (login personal, proyecto sin
+  saldo, sesión de herdr con variables viejas) están en `docs/16` §6. No pidas
   ni escribas claves en el repo.
-- `OK`: compara su crítica con la tuya. Lo que coincide sube de prioridad; lo
-  que sólo vio Gemini lo verificas en la captura antes de tomarlo; lo que no se
-  sostiene, se descarta con una línea de por qué.
-- `DEV_AGENTES_NO_GEMINI=1` desactiva el paso.
+- `OK`: compara su crítica con la tuya.
+  - **Contraste y áreas táctiles** los mide axe y `capturas.sh` sobre el HTML,
+    no Gemini desde una imagen reducida (el prompt se lo pide, pero a veces lo
+    hace igual): un problema de contraste o de área táctil que marca Gemini sin
+    violación de axe ni aviso en `resumen.md` **se descarta**.
+  - Lo que coincide con tu revisión sube de prioridad; lo que sólo vio Gemini
+    lo verificas en la captura antes de tomarlo; lo que no se sostiene (algo
+    «ausente» que está en un corte, un elemento que el contexto dice que no es
+    interactivo) se descarta con una línea de por qué.
+- `DEV_AGENTES_NO_GEMINI=1` desactiva el paso; `GEMINI_MODELO` elige el modelo.
 
 ## 6. Reporte en el PR/MR
 

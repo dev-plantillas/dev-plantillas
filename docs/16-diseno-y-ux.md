@@ -146,6 +146,34 @@ Aplica a Gemini, Stitch y cualquier IA fuera de Claude Code:
   Gemini CLI 0.73.0 el 2026-12-13). Hace falta una de las dos credenciales de
   arriba; sin ella, `/revisar-ux` se salta el paso de Gemini y lo dice.
 
+### Configurar Gemini CLI con `GEMINI_API_KEY`
+
+Lo que falló en el primer piloto de `/revisar-ux` (2026-12-13):
+
+1. **El tipo de autenticación manda sobre la variable.** Si
+   `~/.gemini/settings.json` tiene `security.auth.selectedType:
+   "oauth-personal"`, la CLI usa el login personal y falla («client no longer
+   supported») aunque `GEMINI_API_KEY` esté en el entorno. Hay que cambiarlo a
+   `gemini-api-key` (o elegir «Use Gemini API key» con `/auth` en la CLI
+   interactiva):
+
+   ```json
+   { "security": { "auth": { "selectedType": "gemini-api-key" } } }
+   ```
+
+   La clave va en la variable de entorno, no en ese archivo.
+2. **La clave necesita un proyecto con saldo o facturación.** Si no, la API
+   responde **402** (Payment Required) y `/revisar-ux` lo anota como `SKIP`.
+   Actívala en el proyecto de AI Studio o de GCP dueño de la clave.
+3. **En herdr, reinicia el servidor después de crear o cambiar la clave.** Las
+   sesiones heredan las variables del **servidor** de herdr, no de la terminal
+   donde abres la sesión: corre `herdr server stop` y luego `herdr`. Para
+   comprobarlo dentro de una sesión: `[ -n "$GEMINI_API_KEY" ] && echo ok`
+   (nunca imprimas la clave).
+
+Prueba rápida, sin imágenes: `gemini -p "Responde sólo: hola"` tiene que
+responder `hola`.
+
 ## 7. Explorar con Gemini y Stitch: sólo borradores
 
 Gemini y Stitch sirven para explorar rápido (variantes, una primera propuesta

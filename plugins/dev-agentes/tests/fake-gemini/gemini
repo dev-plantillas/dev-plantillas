@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# gemini falso para los tests de gemini-critica.sh. --version imprime 0.99.0.
+# Cada llamada anota en $FAKE_GEMINI_LOG el prompt (-p) entre líneas «=== llamada»
+# y responde en JSON como `gemini -o json`, con preámbulo y formato desparejo.
+# FAKE_GEMINI_MODO=falla: error de cuota (402) · falla-<texto>: falla si el prompt contiene <texto>.
+if [ "${1:-}" = "--version" ]; then echo "0.99.0"; exit 0; fi
+prompt=""
+while [ $# -gt 0 ]; do case "$1" in -p) prompt="$2"; shift 2 ;; *) shift ;; esac; done
+{ echo "=== llamada"; printf '%s\n' "$prompt"; } >>"${FAKE_GEMINI_LOG:-/dev/null}"
+echo "Ripgrep is not available. Falling back to GrepTool." >&2
+modo="${FAKE_GEMINI_MODO:-}"
+if [ "$modo" = falla ] || { [ "${modo#falla-}" != "$modo" ] && [[ "$prompt" == *"${modo#falla-}"* ]]; }; then
+  echo '{"error":{"type":"Error","message":"[API Error: 402 Payment Required: quota]","code":402}}'
+  exit 1
+fi
+cat <<'JSON'
+{
+  "session_id": "x",
+  "response": "Aquí tienes la revisión de las capturas:\n\n## 1. Lo más grave\n\n- El título se corta a 375 px.   \n\n\n\n**2. Heurísticas de Nielsen**\n\nSin hallazgos.\n\n# 3. Accesibilidad visual\nSin hallazgos.\n## Detalle\n- algo\n### 4. Responsive\nSin hallazgos.\n### 5. Jerarquía visual y textos\nSin hallazgos.\n",
+  "stats": { "models": {
+    "gemini-flash-lite-falso": { "tokens": { "total": 10 } },
+    "gemini-pro-falso": { "tokens": { "total": 9000 } }
+  } }
+}
+JSON
