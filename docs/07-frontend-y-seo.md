@@ -66,6 +66,9 @@ sin diseño aprobado no se inventa la interfaz. Lo hace cumplir `make validar`
 del repo `docs`, y la regla está en el `AGENTS.md` de `angular-app`,
 `astro-site` y `android-app`. Detalle: `06-documentacion.md` › Diseño.
 
+Que el diseño sea **bueno** (tokens, contraste, áreas táctiles, los 5 estados,
+textos) y cómo se revisa antes del MR/PR (`/ux`, `/revisar-ux`): `16-diseno-y-ux.md`.
+
 ## 2. `astro-site`: arquitectura
 
 ```

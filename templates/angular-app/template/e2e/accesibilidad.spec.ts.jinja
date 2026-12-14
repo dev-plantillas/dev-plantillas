@@ -1,0 +1,91 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Accesibilidad (WCAG 2.1 A y AA) con axe en celular y escritorio, en los
+ * estados con datos, vacío y error de la feature de ejemplo (docs/16 de
+ * dev-plantillas). Falla con cualquier violación seria o crítica. El API se
+ * mockea: datos ficticios, sin backend.
+ */
+const ITEMS = [
+  {
+    id: '1',
+    name: 'Primer ítem',
+    description: 'Descripción del primero',
+    status: 'active',
+    updatedAt: '2026-01-01T10:00:00Z',
+  },
+];
+
+const ANCHOS = [
+  { nombre: 'celular', width: 375, height: 812 },
+  { nombre: 'escritorio', width: 1440, height: 900 },
+];
+
+type Respuesta = { status?: number; json: unknown };
+
+async function mockApi(page: Page, lista: () => Respuesta) {
+{%- if use_firebase_auth %}
+  await page.addInitScript(() => localStorage.setItem('{{ app_name }}:rt', 'e2e-refresh-token'));
+  await page.route(/\/v1\/auth\/refresh$/, (route) =>
+    route.fulfill({
+      json: {
+        session: {
+          accessToken: 'e2e-access-token',
+          refreshToken: 'e2e-refresh-token',
+          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        },
+      },
+    }),
+  );
+{%- endif %}
+  await page.route(/\/v1\/items(\?.*)?$/, (route) => route.fulfill(lista()));
+  await page.route(/\/v1\/items\/[^/?]+$/, (route) => route.fulfill({ json: ITEMS[0] }));
+}
+
+async function sinViolacionesSerias(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const serias = violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map(
+      (v) =>
+        `${v.id} (${v.impact}): ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    );
+  expect(serias, serias.join('\n')).toEqual([]);
+}
+
+for (const ancho of ANCHOS) {
+  test.describe(`accesibilidad en ${ancho.nombre}`, () => {
+    test.use({ viewport: { width: ancho.width, height: ancho.height } });
+
+    test('lista con datos', async ({ page }) => {
+      await mockApi(page, () => ({ json: { items: ITEMS, nextPageToken: '' } }));
+      await page.goto('/items');
+      await expect(page.locator('.item-list__row')).toHaveCount(1);
+      await sinViolacionesSerias(page);
+    });
+
+    test('lista vacía', async ({ page }) => {
+      await mockApi(page, () => ({ json: { items: [], nextPageToken: '' } }));
+      await page.goto('/items');
+      await page.waitForLoadState('networkidle');
+      await sinViolacionesSerias(page);
+    });
+
+    test('error del API', async ({ page }) => {
+      await mockApi(page, () => ({ status: 500, json: { message: 'error de prueba' } }));
+      await page.goto('/items');
+      await page.waitForLoadState('networkidle');
+      await sinViolacionesSerias(page);
+    });
+
+    test('detalle', async ({ page }) => {
+      await mockApi(page, () => ({ json: { items: ITEMS, nextPageToken: '' } }));
+      await page.goto('/items/1');
+      await expect(page.getByRole('heading', { name: 'Primer ítem' })).toBeVisible();
+      await sinViolacionesSerias(page);
+    });
+  });
+}
