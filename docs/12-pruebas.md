@@ -78,6 +78,12 @@ test('aplicar descuento dentro del tope', { tag: ['@CU-042-1'] }, async ({ page 
 - Un issue no pasa a `resuelto` si alguno de sus escenarios no tiene test o no
   está en verde (lo controla `validar` en docs).
 
+Además de los escenarios `CU-…` del issue (los escribe el equipo), un proyecto
+con cliente tiene las **pruebas de aceptación del cliente** (`T01…`, en
+`contenido/cliente/aceptacion.md`): las ejecuta el cliente en QA y cada una
+cita los RF que cubre (`docs/17` §6). La matriz RF → issue → prueba se genera
+en `_generado/trazabilidad.md`.
+
 ## 4. Ambientes y datos de prueba
 
 | Tema | Regla |
@@ -166,3 +172,33 @@ e2e-tests/
 3. Integración con `docs` (página de estado por escenario y regla de `validar`).
 4. Schemathesis y k6.
 5. Disparo desde los pipelines de deploy (requiere el repo `ci`, `docs/11`).
+
+## 9. Reglas de producto que se prueban
+
+Reglas para **todo proyecto que capta datos de personas o vende algo**, nacidas
+de un lanzamiento real (`docs/17`, «Por qué»). Cada una tiene una prueba que la
+sostiene, porque una regla que nadie comprueba se rompe en la primera prisa.
+
+| Regla | Prueba |
+|---|---|
+| **Sin datos personales en producción antes del aviso de privacidad.** Ningún formulario de prod guarda nombre, teléfono, correo ni datos de pedido mientras el aviso de privacidad no esté publicado y enlazado desde ese formulario. En QA se prueba con datos ficticios (§4) | e2e: cada formulario que capta datos enlaza al aviso (`/privacidad` o la ruta del proyecto) y la página responde 200. En la fase de lanzamiento (`docs/17` §7) es un bloqueador con responsable. Mientras falte, el formulario de prod se apaga con una bandera de configuración, no con un comentario en el código |
+| **Consentimientos sin premarcar.** Cada consentimiento (términos, aviso de privacidad, datos sensibles, promociones) es una casilla propia, desmarcada por defecto. Los obligatorios bloquean el envío; los opcionales (marketing) no | e2e: al cargar el formulario, todas las casillas están desmarcadas; enviar sin las obligatorias muestra el error junto a la casilla; enviar sin la opcional funciona |
+| **El pedido guarda la versión de lo que se aceptó.** Precio unitario y total, la versión de las políticas (términos, cancelación, privacidad) y cada consentimiento con su fecha y hora, en el pedido mismo, no como referencia al catálogo vivo | Integración: crear un pedido, cambiar el precio y la versión de las políticas, y comprobar que el pedido conserva los valores de cuando se hizo |
+| **Sin marcadores de relleno en lo publicado.** Ningún texto entre corchetes del tipo `[Dirección]`, `[Punto de entrega 2]`, `[Nombre]`, `[TODO]`, ni *lorem ipsum*, en el contenido que se publica | CI (abajo): falla el MR/PR si aparece uno |
+
+**Prueba de marcadores de relleno.** Un paso del CI que busca en el contenido
+publicado: los datos del sitio (catálogos, puntos de entrega, textos), los
+archivos de i18n y, en sitios estáticos, la salida del build. No busca en el
+código ni en los tests:
+
+```bash
+# Corchetes con una palabra en mayúscula y sin enlace detrás ([Dirección], no [texto](url)), TODO y lorem ipsum.
+PATRON='\[(TODO|TBD|Pendiente|Dirección|Direccion|Nombre|Teléfono|Telefono|Punto de entrega[^]]*|Precio|Horario|Fecha)\](?!\()|lorem ipsum'
+if LC_ALL=C.UTF-8 grep -rniP "$PATRON" src/content public/i18n dist 2>/dev/null; then
+  echo "Marcadores de relleno en contenido publicado (docs/12 §9)"; exit 1
+fi
+```
+
+Cada proyecto ajusta las carpetas a las suyas y puede ampliar la lista con sus
+propios marcadores. Si un texto lleva corchetes de verdad, se reescribe; no se
+agrega una excepción.

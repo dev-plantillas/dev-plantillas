@@ -206,6 +206,21 @@ probar apps locales (levanta el servidor, captura, lee la consola). `/revisar-ux
 no lo necesita: usa Playwright con Node, igual que `e2e-tests`, y axe. Puede
 servir para depurar una pantalla a mano.
 
+## 10. Material del cliente: fotos, imágenes generadas y prompts
+
+Lo que el cliente entrega (fotos, imágenes, presentaciones con prompts de
+diseño) entra en la fase de prototipo (`docs/17` §2) y se revisa antes de usarse:
+
+| Material | Regla |
+|---|---|
+| **Imágenes generadas con IA** (del cliente, de Stitch, de Gemini o nuestras) | Son **referencia**, no producto. En el prototipo llevan una marca visible («Imagen de referencia»), y en el `diseno.md` se anota cuáles son. No se publican como foto del producto ni del lugar: en su lugar va la foto real, o un espacio vacío con el texto del pendiente hasta tenerla. Si no se sabe si una imagen es real, se le pregunta al cliente y, mientras tanto, se trata como generada |
+| **Fotos del cliente** | Antes de publicarlas se revisa que no muestren **marcas registradas ni personajes con derechos** (en el producto, el empaque, el fondo o un letrero), ni personas que no autorizaron su imagen, ni datos que identifiquen la vivienda o la ubicación privada del cliente. Lo que no pasa, no se publica sin una decisión registrada (Victor y, si hace falta, el asesor) |
+| **Prompts de diseño del cliente** («fondo crema #F8F5EB, título en serif, mosaico de 5 fotos») | **No se ejecutan tal cual.** Se traducen a la base del producto: cada color, tipografía o radio se mapea a un token del tema (`--vrb-*`, §1) y lo que no existe se agrega al tema, no como valor suelto. Lo que el prompt pide y choca con los documentos del cliente o con §2 (contraste, áreas táctiles) se anota en la factibilidad (`docs/17` §3), no se resuelve en silencio |
+
+`/revisar-ux` lo revisa en cada pantalla (punto 7 de sus chequeos): una
+portada con imágenes generadas presentadas como reales es un hallazgo, no un
+detalle de estilo.
+
 ## Referencias
 
 - WCAG 2.1: <https://www.w3.org/TR/WCAG21/> · axe-core: <https://github.com/dequelabs/axe-core>

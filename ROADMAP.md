@@ -42,6 +42,7 @@ Leyenda: ✅ publicada · 🔨 en construcción · 📐 especificada · 💭 ide
 | Base común de repos, fases 2–5 (manifiesto, Renovate, release-please, protección) | 📐 | `docs/10` |
 | Repo `ci` de pipelines reutilizables | 📐 | `docs/11` |
 | Pruebas en el flujo (estándar) | 📐 | `docs/12` |
+| Ciclo de un proyecto con cliente (fases y puertas, plantillas `cliente/` en `docs`, trazabilidad RF → issue → prueba, `/factibilidad`) | 🔨 | `docs/17` |
 | Observabilidad | 📐 | `docs/14` |
 | CLI `dp` | 🔨 H1 (en pair) | `docs/08` |
 

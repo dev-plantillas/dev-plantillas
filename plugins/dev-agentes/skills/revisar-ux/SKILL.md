@@ -83,6 +83,10 @@ Revisa, en este orden:
    literal fuera de `--vrb-*` (o del tema en Android).
 6. **Foco y teclado**: si cambió un formulario o un diálogo, recórrelo con Tab
    en el navegador (orden, foco visible, Escape cierra, el foco vuelve).
+7. **Imágenes** (`docs/16` §10): una imagen generada que se muestra como foto
+   del producto o del lugar es un hallazgo; también una marca registrada o un
+   personaje con derechos en una foto publicada. Si no sabes si es real,
+   pregúntalo en el reporte en vez de suponerlo.
 
 ## 4. Heurísticas de Nielsen
 
