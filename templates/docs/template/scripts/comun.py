@@ -137,6 +137,20 @@ def versiones_diseno(carpeta: Path) -> list[str]:
     return sorted(nombres, key=lambda n: int(n[1:]))
 
 
+RE_COMENTARIO_HTML = re.compile(r"<!--.*?-->", re.S)
+RE_REFERENCIA = re.compile(r"^\s*[-*] \[[^\]]+\]\((https?://[^)\s]+)\)", re.M)
+
+
+def referencias_diseno(cuerpo: str) -> list[str]:
+    """URLs de la sección «## Referencias» de un diseno.md (docs/18 de
+    dev-plantillas): una por línea, `- [Nombre](https://...) — patrón — qué se
+    toma`. No cuenta lo que está dentro de comentarios HTML (el ejemplo de la
+    plantilla)."""
+    texto = RE_COMENTARIO_HTML.sub("", cuerpo)
+    m = re.search(r"^## Referencias[ \t]*\n(.*?)(?=^## |\Z)", texto, re.M | re.S)
+    return RE_REFERENCIA.findall(m.group(1)) if m else []
+
+
 def archivos_version(carpeta: Path) -> list[Path]:
     """Archivos de una versión (sin ocultos como .gitkeep), en orden estable."""
     if not carpeta.is_dir():

@@ -110,6 +110,7 @@ servir a varios issues); cada versión es una carpeta `v1/`, `v2/`…
 titulo: Detalle de pedido
 estado: aprobado           # borrador | en-revision | aprobado | descartado
 repos: [admin-web]         # fronts que lo implementan (con ficha)
+nivel_visual: calido       # sobrio | calido | expresivo (docs/18); null mientras no se decide
 version_aprobada: v2       # la única que se programa; null si no está aprobado
 aprobado_por: victor       # null si no está aprobado
 aprobado: 2026-11-26       # null si no está aprobado
@@ -117,7 +118,7 @@ creado: 2026-11-20
 ---
 ```
 
-Cuerpo: **Qué resuelve** · **Versiones** (qué cambia cada una y por qué) ·
+Cuerpo: **Qué resuelve** · **Referencias** (las 3 del nivel visual, `docs/18` §3) · **Versiones** (qué cambia cada una y por qué) ·
 **Notas para implementar** (estados vacíos, errores, permisos, responsive).
 
 **Si no está aprobado, no se programa.** Los agentes se confunden cuando ven

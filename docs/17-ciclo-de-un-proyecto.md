@@ -85,6 +85,10 @@ Las reglas de `docs/16` aplican desde el primer borrador:
 
 - Textos reales del cliente, no *lorem ipsum* ni frases inventadas que después
   nadie revisa.
+- **Nivel visual y 3 referencias** antes del primer borrador (`docs/18` §3):
+  se eligen del catálogo de patrones, se le muestran al cliente junto con el
+  prototipo y quedan en el `diseno.md`. Sin ellos el prototipo sale plano y
+  `/ux` no deja programarlo.
 - Las imágenes generadas se marcan como **referencia** y no se publican como
   producto (`docs/16` §7).
 - Si el cliente trae sus propios prompts de diseño, se traducen a los tokens del
