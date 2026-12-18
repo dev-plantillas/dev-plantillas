@@ -1,6 +1,6 @@
 ---
 name: ux
-description: Prepara una pantalla antes de programarla — quién la usa, qué tarea resuelve, los 5 estados (vacío, cargando, error, éxito, parcial), textos y qué tokens y componentes del design system usa — a partir del diseño aprobado. Usar antes de crear o cambiar una pantalla, vista, formulario o flujo de UI (web o Android), o cuando el usuario pide "pensá la UX", "¿cómo debería verse?".
+description: Prepara una pantalla antes de programarla — quién la usa, qué tarea resuelve, los 5 estados (vacío, cargando, error, éxito, parcial), textos, qué toma de sus 3 referencias y qué tokens y componentes del design system usa — a partir del diseño aprobado con nivel visual y referencias. Usar antes de crear o cambiar una pantalla, vista, formulario o flujo de UI (web o Android), o cuando el usuario pide "pensá la UX", "¿cómo debería verse?".
 ---
 
 # /ux
@@ -24,6 +24,32 @@ Diseño.
   (`docs/16` §7) que alguien aprueba después.
 - Cambios sin efecto visual (un texto de error, un estado de carga que falta)
   no necesitan diseño nuevo, pero sí los pasos 2 a 5.
+
+## 1b. Nivel visual y 3 referencias (si faltan, se para)
+
+Sin referencias el diseño se va a lo más seguro: fondo blanco, mucho aire y
+nada de marca. Por eso cada diseño declara cuánta personalidad lleva y contra
+qué se compara (`docs/18-patrones-de-diseno.md` de dev-plantillas).
+
+- En el `diseno.md` del paso 1: `nivel_visual` en el frontmatter (`sobrio`,
+  `calido` o `expresivo`) y **3 referencias** en `## Referencias`, una por
+  línea: `- [Nombre](https://...) — patrón — qué se toma`. Lo comentado
+  (`<!-- -->`) no cuenta. `make validar` del repo de docs avisa si faltan.
+- Si falta el nivel o hay menos de 3 referencias: **para y avisa** («el diseño
+  X no tiene nivel visual / tiene N de 3 referencias»). Puedes proponer, en la
+  respuesta, un nivel y 3 referencias tomadas de las fichas de
+  `docs/patrones/` de dev-plantillas que correspondan a la pantalla (hero,
+  catálogo, ficha, carrito, formularios…), pero **no las escribes tú**: el
+  `diseno.md` es de quien aprueba diseños (la sesión de un issue no puede
+  tocar `disenos/`). Sigue cuando estén en el repo de docs.
+- Con las referencias, anota de cada una **qué se toma** para esta pantalla
+  (jerarquía, uso del color de marca, fotografía, tipografía, composición) y
+  **cómo se arma con los tokens** del paso 4: lo que una referencia hace con un
+  color, una fuente o un radio propio se traduce al tema del producto, nunca se
+  copia como valor suelto.
+- Revisa los **antipatrones** de la ficha del patrón, sobre todo «demasiado
+  plano» (sin jerarquía, sin color de marca, sin fotografía): si el plan cae
+  en uno, dilo y corrígelo antes de programar.
 
 ## 2. Quién y para qué
 
@@ -74,5 +100,7 @@ errores que dicen qué hacer. Para Android en auto, también §5.
 ## 6. Resultado
 
 Un bloque corto en el plan del issue (`plan.md` o la respuesta, si no hay
-issue), con: diseño y versión, quién/tarea, tabla de 5 estados, componentes y
-tokens, y lo que falta definir. Termina con: «Al terminar, `/revisar-ux`».
+issue), con: diseño y versión, nivel visual, las 3 referencias con qué se toma
+de cada una, quién/tarea, tabla de 5 estados, componentes y tokens, y lo que
+falta definir. Termina con: «Al terminar, `/revisar-ux` (con el tablero de
+comparación contra estas referencias)».

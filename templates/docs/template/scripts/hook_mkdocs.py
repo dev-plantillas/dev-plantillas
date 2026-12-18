@@ -112,6 +112,7 @@ def _diseno(markdown: str, meta: dict, slug: str, src: str, files) -> str:
         _chip(f"estado-{estado}", estado),
         "**Repos:** " + (", ".join(_repo(r, src, files) for r in repos) if repos else "sin definir"),
         f"**Creado:** {meta.get('creado')}" if meta.get("creado") else "",
+        f"**Nivel visual:** {html.escape(str(meta.get('nivel_visual') or 'sin definir'))}",
     ]
     if estado == "aprobado" and version:
         archivos = archivos_version(CONTENIDO / "disenos" / slug / str(version))

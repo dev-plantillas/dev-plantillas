@@ -251,12 +251,13 @@ def disenos(ctx: Contexto) -> str:
                     f"`{slug}`",
                     f"**{version}**" if version else VACIO,
                     celda(versiones_diseno(CONTENIDO / "disenos" / slug)),
+                    celda(d.meta.get("nivel_visual")),
                     ctx.repos(d.meta.get("repos")),
                     ", ".join(enlace_issue(i) for i in usos.get(slug, [])) or VACIO,
                     celda(f"{d.meta.get('aprobado')} ({d.meta.get('aprobado_por')})" if d.meta.get("aprobado") else None),
                 ]
             )
-        salida += tabla(["Diseño", "Carpeta", "Se programa", "Versiones", "Repos", "Issues", "Aprobado"], filas)
+        salida += tabla(["Diseño", "Carpeta", "Se programa", "Versiones", "Nivel visual", "Repos", "Issues", "Aprobado"], filas)
     return "\n".join(salida)
 
 
