@@ -85,6 +85,7 @@ versionado en este repo.
 |---|---|
 | `estado` | `borrador` · `en-revision` · `aprobado` · `descartado` |
 | `repos` | Repos de front que lo implementan (nombre exacto, con ficha) |
+| `nivel_visual` | `sobrio` · `calido` · `expresivo`: cuánta personalidad visual lleva (color de marca, fotografía, tipografía). Va con 3 referencias en la sección `## Referencias` |
 | `version_aprobada` | `null` hasta que se aprueba; después la carpeta que se programa (`v2`) |
 | `aprobado_por` / `aprobado` | Quién y cuándo (fecha absoluta); `null` si no está aprobado |
 
@@ -102,6 +103,12 @@ exploración que nadie autorizó.
   principal (en el CI, contra la rama destino del MR): tocar un archivo de la
   versión aprobada falla.
 - Las exploraciones que no van se pasan a `descartado`; no se borran.
+- **Nivel visual y 3 referencias** (`docs/18` de dev-plantillas): en
+  `## Referencias`, una por línea, `- [Nombre](https://...) — patrón — qué se
+  toma`, elegidas del catálogo de patrones de dev-plantillas o de una galería.
+  Sólo el enlace: las capturas de sitios de terceros no se guardan en este
+  repo. `make validar` avisa si un diseño en revisión o aprobado no los tiene,
+  y `/ux` no deja programarlo.
 - Quien aprueba cambia `estado`, `version_aprobada`, `aprobado_por` y
   `aprobado` en un MR propio (`docs(diseno): aprobar <slug> v2`), no dentro
   del MR de un issue. `CODEOWNERS` asigna `contenido/disenos/` a quien aprueba

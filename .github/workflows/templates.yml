@@ -170,6 +170,8 @@ jobs:
         run: |
           npx -y playwright@1.64.0 install-deps chromium   # librerías del sistema para Chromium
           bash plugins/dev-agentes/tests/revisar-ux.test.sh
+      - name: Catálogo de patrones (formato de las fichas, docs/18)
+        run: python3 scripts/comprobar-referencias.py --sin-red
 
   # Proyecto en coolify que migra a cloud-run con copier update: sin conflictos
   # y sigue compilando. Copier necesita la plantilla en un repo git con tags.
@@ -295,7 +297,17 @@ jobs:
           sed -i 's/^estado: borrador/estado: aprobado/; s/^version_aprobada: null/version_aprobada: v1/; s/^aprobado_por: null/aprobado_por: ci/; s/^aprobado: null/aprobado: 2026-11-26/' "$D"
           if make validar-frontmatter; then echo "validar aprobó una v1 vacía"; exit 1; fi
           echo '<!doctype html><title>v1</title>' > contenido/disenos/detalle-de-pedido/v1/detalle.html
+          # Nivel visual y 3 referencias (docs/18): sin ellos, aviso; con ellos, sin aviso.
+          python scripts/validar.py | grep -q 'aviso: .*detalle-de-pedido/diseno.md: nivel_visual' || { echo "validar no avisó del nivel visual"; exit 1; }
+          python scripts/validar.py | grep -q 'tiene 0 de 3 referencias' || { echo "validar contó la referencia de ejemplo del comentario"; exit 1; }
+          sed -i 's/^nivel_visual: null/nivel_visual: calido/' "$D"
+          sed -i 's/^nivel_visual: calido/nivel_visual: chillon/' "$D"
+          if make validar-frontmatter; then echo "validar aceptó un nivel visual inventado"; exit 1; fi
+          sed -i 's/^nivel_visual: chillon/nivel_visual: calido/' "$D"
+          sed -i '/^## Referencias$/a - [Uno](https://uno.example) — hero — foto grande\n- [Dos](https://dos.example) — catálogo — color de marca\n- [Tres](https://tres.example) — ficha — tipografía' "$D"
+          if python scripts/validar.py | grep -q 'detalle-de-pedido/diseno.md: \(nivel_visual\|Referencias\)'; then echo "validar avisa con nivel y 3 referencias"; exit 1; fi
           make validar-frontmatter && make generar && grep -q 'detalle-de-pedido' contenido/_generado/disenos.md
+          grep -q '| calido |' contenido/_generado/disenos.md || { echo "disenos.md no muestra el nivel visual"; exit 1; }
           make construir && test -f site/disenos/detalle-de-pedido/v1/detalle.html
           # Una versión aprobada no se edita: contra el commit que la aprobó, tocarla falla.
           git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "diseño aprobado"

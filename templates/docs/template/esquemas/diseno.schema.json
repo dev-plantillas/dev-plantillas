@@ -37,6 +37,15 @@
       "uniqueItems": true,
       "description": "Repos de front que lo implementan (cada uno con ficha en servicios/)"
     },
+    "nivel_visual": {
+      "enum": [
+        "sobrio",
+        "calido",
+        "expresivo",
+        null
+      ],
+      "description": "Cuánta personalidad visual lleva el producto (docs/18 de dev-plantillas); con sus 3 referencias en la sección «Referencias». /ux no avanza sin él"
+    },
     "version_aprobada": {
       "oneOf": [
         {

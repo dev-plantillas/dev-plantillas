@@ -1,13 +1,15 @@
 # Diseño y UX
 
 Cómo se asegura que una pantalla sea **buena**, no sólo que sea la aprobada.
+Que además tenga personalidad, y no se quede en fondo blanco y mucho aire, lo
+cubre `docs/18` (patrones, nivel visual y comparación con referencias).
 `06-documentacion.md` › Diseño decide **qué** diseño se programa (si no está
 aprobado, no se programa); este documento fija con qué base visual se diseña,
 qué reglas mínimas cumple cualquier pantalla y cómo se revisa antes del MR/PR.
 
 ```
 diseño (borrador → aprobado, docs/06)  →  /ux  →  programar  →  /revisar-ux  →  MR/PR
-                    ↑
+         ↑            nivel visual y 3 referencias (docs/18)          tablero contra las referencias
      exploración con Gemini/Stitch (§7): sólo entra como vN de un borrador
 ```
 
@@ -15,8 +17,9 @@ diseño (borrador → aprobado, docs/06)  →  /ux  →  programar  →  /revisa
 |---|---|---|
 | Tokens base y temas | Una sola escala de espacio, tipo, radio, sombra y color semántico; cada producto es un tema encima | §1 |
 | Reglas mínimas | Contraste, áreas táctiles, primero celular, 5 estados, textos | §2 a §4 |
-| `/ux` | Antes de programar una pantalla: quién, qué tarea, 5 estados, qué tokens y componentes | `plugins/dev-agentes/skills/ux` |
-| `/revisar-ux` | Antes del MR/PR: capturas a 375, 768 y 1440 px, axe, heurísticas de Nielsen y, si hay, crítica independiente de Gemini | `plugins/dev-agentes/skills/revisar-ux` |
+| Patrones y nivel visual | Catálogo de patrones con referencias reales; cada diseño declara su nivel visual y 3 referencias | `docs/18`, `docs/patrones/` |
+| `/ux` | Antes de programar una pantalla: nivel visual y referencias (si faltan, para), quién, qué tarea, 5 estados, qué tokens y componentes | `plugins/dev-agentes/skills/ux` |
+| `/revisar-ux` | Antes del MR/PR: capturas a 375, 768 y 1440 px, axe, heurísticas de Nielsen, tablero de comparación contra las referencias (`docs/18` §4) y, si hay, crítica independiente de Gemini | `plugins/dev-agentes/skills/revisar-ux` |
 | CI | axe en los e2e de `angular-app`; Lighthouse de accesibilidad ≥ 95 en `astro-site` | §8 |
 
 ## 1. Tokens base: cada producto es un tema encima

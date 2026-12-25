@@ -16,6 +16,8 @@ Comprueba:
   - diseños: carpeta kebab con diseno.md, versiones v1, v2, ...; un diseño
     `aprobado` apunta a una versión que existe y tiene archivos; un issue que
     pasa a `en-curso` o `resuelto` sólo puede implementar diseños aprobados;
+  - aviso si un diseño en revisión o aprobado no tiene `nivel_visual` o le
+    faltan sus 3 referencias (docs/18 de dev-plantillas; /ux no avanza sin ellos);
   - documentos del cliente (contenido/cliente/, docs/17 de dev-plantillas): que
     los `rf` de los issues existan en requerimientos.md, que un issue en-curso o
     resuelto sólo cite RF con responsable y bloqueadores, y el formato de las
@@ -64,6 +66,7 @@ from comun import (
     carpetas_issue,
     numero_carpeta,
     por_tipo,
+    referencias_diseno,
 )
 
 TIPOS_JSON = {
@@ -415,6 +418,24 @@ def validar_referencias(docs: list[Documento], rep: Reporte) -> None:
                 ref(d, "issues", i, issues, "el issue")
 
 
+def validar_nivel_visual(docs: list[Documento], rep: Reporte) -> None:
+    """Nivel visual y referencias (docs/18 de dev-plantillas). Es aviso y no
+    error para no romper los diseños aprobados antes de que existiera el campo;
+    /ux es quien no avanza sin ellos."""
+    for d in por_tipo(docs, "diseno"):
+        if d.error or d.meta.get("estado") not in ("en-revision", "aprobado"):
+            continue
+        if not d.meta.get("nivel_visual"):
+            rep.aviso(d.rel, "nivel_visual", "vacío: sobrio, calido o expresivo (docs/18 de dev-plantillas); /ux no avanza sin él")
+        n = len(set(referencias_diseno(d.cuerpo)))
+        if n < 3:
+            rep.aviso(
+                d.rel,
+                "Referencias",
+                f"tiene {n} de 3 referencias («- [Nombre](https://...) — patrón — qué se toma»); /ux no avanza sin ellas",
+            )
+
+
 def validar_cliente(docs: list[Documento], rep: Reporte) -> None:
     """Documentos del cliente: RF, pruebas T, bloqueadores B y factibilidad, y
     los `rf` de los issues (docs/17 de dev-plantillas)."""
@@ -596,6 +617,7 @@ def main() -> int:
     validar_duplicados(docs, rep)
     validar_referencias(docs, rep)
     validar_verificacion(docs, rep)
+    validar_nivel_visual(docs, rep)
     validar_cliente(docs, rep)
     validar_escenarios(docs, rep)
 

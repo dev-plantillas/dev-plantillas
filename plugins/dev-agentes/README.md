@@ -20,8 +20,8 @@ Para probar cambios locales sin instalar: `claude --plugin-dir ./plugins/dev-age
 | Hook | `guard-worktree` | Si la sesión trabaja en `worktrees/issue-<n>/`, bloquea ediciones a otros archivos del workspace (copias principales, otros issues). Permite la carpeta de su issue en el repo de documentación (`docs/contenido/issues/<n>-*/`, con o sin ceros a la izquierda; ver `docs/06-documentacion.md`), el formato anterior `docs/issues/<n>-*.md` y todo lo que esté fuera del workspace. Nunca otros issues ni `_generado/` |
 | Hook | `format` | Después de cada edición: `gofmt`, `prettier` del proyecto o `ruff format`. Nunca bloquea |
 | Skill | `/nueva-sesion` | Abre una sesión de issue en herdr: worktrees (workspace de varios repos o repo único con `<repo>-wt/`), workspace `<proyecto> #<n>`, `claude -n issue-<n>` y primer mensaje. La cierra con `cerrar-sesion.ps1` sólo si terminó y no deja nada sin guardar. `docs/03` §13 |
-| Skill | `/ux` | Antes de programar una pantalla: diseño aprobado (si no hay, para), quién la usa y qué tarea resuelve, los 5 estados y qué tokens y componentes usa, sin estilos inventados. `docs/16` |
-| Skill | `/revisar-ux` | Antes del MR/PR: capturas con Playwright a 375, 768 y 1440 px, axe (WCAG 2.1 AA), áreas táctiles y desborde (`scripts/capturas.sh`), heurísticas de Nielsen y, si `gemini` está en el PATH con credencial válida, una crítica independiente por página (`scripts/gemini-critica.sh`, configuración en `docs/16` §6). Capturas y hallazgos van en el PR/MR; sólo datos de prueba. `docs/16` |
+| Skill | `/ux` | Antes de programar una pantalla: diseño aprobado con nivel visual y 3 referencias (si falta algo, para; `docs/18`), quién la usa y qué tarea resuelve, los 5 estados y qué tokens y componentes usa, sin estilos inventados. `docs/16` |
+| Skill | `/revisar-ux` | Antes del MR/PR: capturas con Playwright a 375, 768 y 1440 px, axe (WCAG 2.1 AA), áreas táctiles y desborde (`scripts/capturas.sh`), heurísticas de Nielsen, tablero de comparación contra las 3 referencias del diseño con calificaciones de impacto, jerarquía, marca y legibilidad (`scripts/tablero.sh`; las capturas de terceros quedan internas, `docs/18`) y, si `gemini` está en el PATH con credencial válida, una crítica independiente por página (`scripts/gemini-critica.sh`, configuración en `docs/16` §6). Capturas y hallazgos van en el PR/MR; sólo datos de prueba. `docs/16` |
 | Skill | `/factibilidad` | Fase 3 del ciclo de un proyecto (`docs/17`): revisa el prototipo contra los requerimientos del cliente y clasifica cada función como viable, con condición (legal, regla de negocio, costo o tercero, técnica) o no viable ahora, con la versión mínima y la prueba bloqueada, más las contradicciones. Escribe `contenido/cliente/factibilidad.md`; nunca aprueba ni resuelve condiciones |
 | Skill | `/esperando` | Marca en la barra lateral de herdr por qué la sesión queda quieta (`🙋 te pregunta`, `⏳ espera a <sesión>`) |
 | Hook | `herdr` | Dentro de herdr: etiquetas de estado en español al abrir y limpieza de la marca de espera en cada turno |
@@ -54,7 +54,7 @@ workspace (la que tiene `docs/workspace/`).
 | `DEV_AGENTES_NO_ESTADO=1` | Desactiva los hooks de estado |
 | `DEV_AGENTES_NO_HERDR=1` | Desactiva el hook de herdr |
 | `DEV_AGENTES_NO_GEMINI=1` | `/revisar-ux` no llama a Gemini |
-| `DEV_AGENTES_UX_CACHE` | Carpeta donde `/revisar-ux` instala Playwright y axe (por defecto `~/.cache/dev-agentes/revisar-ux`) |
+| `DEV_AGENTES_UX_CACHE` | Carpeta donde `/revisar-ux` (capturas y tablero) instala Playwright y axe (por defecto `~/.cache/dev-agentes/revisar-ux`) |
 
 Los scripts de `/nueva-sesion` también se usan solos (PowerShell 7, Windows,
 macOS o Linux): `skills/nueva-sesion/scripts/nueva-sesion.ps1` (sin `-Herdr`

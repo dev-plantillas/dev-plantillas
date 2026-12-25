@@ -1,6 +1,6 @@
 ---
 name: revisar-ux
-description: Revisa la UI cambiada antes del MR/PR — capturas con Playwright a 375, 768 y 1440 px, axe (WCAG 2.1 AA), áreas táctiles, desborde, los 5 estados, heurísticas de Nielsen y, si gemini está disponible, una crítica independiente — y deja capturas y hallazgos en el PR/MR. Usar al terminar una pantalla o cambio visual, antes de abrir el MR/PR, o cuando el usuario pide "revisá la UX", "¿se ve bien en celular?".
+description: Revisa la UI cambiada antes del MR/PR — capturas con Playwright a 375, 768 y 1440 px, axe (WCAG 2.1 AA), áreas táctiles, desborde, los 5 estados, heurísticas de Nielsen, un tablero de comparación contra las 3 referencias del diseño y, si gemini está disponible, una crítica independiente — y deja capturas, calificaciones y hallazgos en el PR/MR. Usar al terminar una pantalla o cambio visual, antes de abrir el MR/PR, o cuando el usuario pide "revisá la UX", "¿se ve bien en celular?".
 ---
 
 # /revisar-ux
@@ -104,10 +104,58 @@ recordar · 7. Flexibilidad y eficiencia · 8. Diseño estético y minimalista �
 Ayudar a reconocer, diagnosticar y recuperarse de errores · 10. Ayuda y
 documentación.
 
+## 4b. Tablero de comparación contra las referencias
+
+Las reglas de §3 y §4 dicen si la pantalla es correcta, no si tiene el nivel
+visual que se pidió. Para eso se compara con las 3 referencias del diseño
+(`nivel_visual` y `## Referencias` del `diseno.md`, `docs/18` de
+dev-plantillas):
+
+```bash
+bash "<directorio de esta skill>/scripts/tablero.sh" --salida <dir>/tablero \
+  --nuestras <dir> --diseno <docs>/contenido/disenos/<slug>/diseno.md
+```
+
+- `--nuestras` es la carpeta de §2: toma las `-pantalla.png` de 375 y 1440 px.
+  Captura la primera pantalla de cada referencia en los mismos anchos (en
+  `<dir>/tablero/referencias/`; se reutilizan, `--recapturar` las renueva) y
+  escribe `tablero.html` (todo junto), `tablero-375.png` y `tablero-1440.png`
+  (nuestra a la izquierda, con borde azul, y las referencias al lado) y
+  `tablero.md`. Sin diseño con referencias, `--ref "Nombre|https://..."`
+  (repetible); sin ninguna referencia sale con 2: el diseño no está listo
+  (`/ux` §1b).
+- **Mira `tablero-375.png` y `tablero-1440.png`** con Read y califica de 1 a 5
+  nuestra pantalla y cada referencia en cuatro criterios:
+
+  | Criterio | Qué mira | 1 | 5 |
+  |---|---|---|---|
+  | `impacto` | Qué tan memorable es la primera pantalla | Plana: fondo blanco, texto y un botón | Se reconoce y se recuerda |
+  | `jerarquia` | Si se sabe qué leer primero y qué hacer | Todo pesa igual | Un foco claro y una acción principal |
+  | `marca` | Color, tipografía y fotografía del producto | Genérica, podría ser de cualquiera | Inconfundible, coherente con el nivel visual |
+  | `legibilidad` | Leer y escanear sin esfuerzo (lo medible ya lo dijo axe) | Cuesta leer | Se lee de un vistazo |
+
+  Califica contra el **nivel visual** del diseño: un `sobrio` no pierde puntos
+  por no ser expresivo, pero tampoco puede quedar plano.
+- Escribe las notas en un JSON y vuelve a correr con `--calificaciones`:
+
+  ```json
+  { "nuestra": {"impacto": 2, "jerarquia": 3, "marca": 2, "legibilidad": 4},
+    "referencias": {"https://ref-a.example": {"impacto": 5, "jerarquia": 4, "marca": 5, "legibilidad": 4}},
+    "notas": ["Demasiado plano: sin fotografía ni color de marca en la primera pantalla (docs/patrones/hero.md)"] }
+  ```
+
+  Las claves de `referencias` son las URL tal cual están en el `diseno.md`.
+  `tablero.md` marca ⚠️ cada criterio en que las referencias promedian 2 puntos
+  o más por encima de la nuestra: es un hallazgo (⚠️), con qué tomar de la
+  referencia que mejor sale, no algo que se esconde.
+- **Las capturas de las referencias son de terceros: material interno.** No se
+  suben al PR/MR, no se versionan y no se mandan a Gemini; al PR va sólo
+  `tablero.md`, que enlaza las referencias.
+
 ## 5. Crítica independiente de Gemini (opcional)
 
-Sólo si las capturas tienen datos de prueba (§0). **Escribe tu revisión (§3 y
-§4) antes** y no se la pases: Gemini recibe sólo las imágenes y el contexto de
+Sólo si las capturas tienen datos de prueba (§0). **Escribe tu revisión (§3,
+§4 y §4b) antes** y no se la pases: Gemini recibe sólo las imágenes y el contexto de
 la pantalla.
 
 ```bash
@@ -166,6 +214,8 @@ Agrega (o reemplaza, si ya existe) en la descripción del PR/MR una sección:
 **Estados:** vacío ✅ · cargando ✅ · error ⚠️ sin captura · éxito ✅ · parcial n/a
 
 **Nielsen:** 1 ✅ · 2 ✅ · 3 ⚠️ … · …
+
+<contenido de tablero.md: calificaciones contra las 3 referencias, con sus brechas>
 
 **Gemini:** <resumen de 3 a 5 líneas y qué se tomó> | `SKIP gemini: …`
 ```

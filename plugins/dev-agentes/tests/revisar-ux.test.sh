@@ -82,6 +82,43 @@ salida="$(FAKE_GEMINI_MODO=falla GEMINI_BIN="$FG" bash "$SKILL/gemini-critica.sh
 check "gemini: fallan todas → SKIP, exit 3, sin .md" '[ "$codigo" = 3 ] && [[ "$salida" == *"SKIP gemini: falló la llamada (["*"402"* ]] && [ ! -e "$G/g3.md" ]'
 check "gemini: el SKIP apunta a gemini-api-key"   '[[ "$salida" == *"gemini-api-key"* ]]'
 
+# Tablero de comparación (docs/18): nuestras capturas al lado de las referencias.
+REF="$AQUI/ux/referencia.html"
+command -v cygpath >/dev/null && REF="$(cygpath -m "$REF")"
+REF="file://$([ "${REF:0:1}" = / ] || echo /)$REF"
+T="$SALIDA/tablero"; mkdir -p "$T"
+sed "s#@@REF@@#$REF#g" "$AQUI/ux/diseno-prueba.md" > "$T/diseno.md"
+salida="$(bash "$SKILL/tablero.sh" --salida "$T/out" --nuestras "$SALIDA" --diseno "$T/diseno.md" 2>&1)"; codigo=$?
+check "tablero: exit 0 con todo"                   '[ "$codigo" = 0 ] && grep -q "RESULT OK 1 páginas nuestras · 2 de 2 referencias" <<<"$salida"'
+check "tablero: avisa menos de 3 referencias"      'grep -q "menos de 3 referencias" <<<"$salida"'
+check "tablero: pide calificar"                    'grep -q "sin calificar" <<<"$salida"'
+check "tablero: no cuenta la comentada ni la repetida" '! grep -q "no-debe-contarse" "$T/out/tablero.html" && [ "$(ls "$T/out/referencias" | wc -l)" = 4 ]'
+check "tablero: referencias a 375 y 1440"          '[ -s "$T/out/referencias/referencia-a-375.png" ] && [ -s "$T/out/referencias/referencia-b-1440.png" ]'
+check "tablero: copia nuestras capturas"           '[ -s "$T/out/nuestras/pagina-prueba-375-pantalla.png" ] && [ -s "$T/out/nuestras/pagina-prueba-1440-pantalla.png" ]'
+check "tablero: html con nivel visual y aviso"     'grep -q "<strong>calido</strong>" "$T/out/tablero.html" && grep -q "no se publican" "$T/out/tablero.html"'
+check "tablero: una imagen por ancho"              '[ -s "$T/out/tablero-375.png" ] && [ -s "$T/out/tablero-1440.png" ] && ! ls "$T/out"/.tablero-* >/dev/null 2>&1'
+check "tablero.md: sin imágenes, con enlaces"      '! grep -q "!\[" "$T/out/tablero.md" && grep -q "\[Referencia A\](file://" "$T/out/tablero.md"'
+cat > "$T/calif.json" <<JSON
+{ "nuestra": {"impacto": 2, "jerarquia": 3, "marca": 2, "legibilidad": 4},
+  "referencias": {"$REF": {"impacto": 5, "jerarquia": 4, "marca": 5, "legibilidad": 4},
+                  "$REF?b": {"impacto": 4, "jerarquia": 4, "marca": 4, "legibilidad": 5}},
+  "notas": ["Demasiado plano: sin foto en la primera pantalla"] }
+JSON
+salida="$(bash "$SKILL/tablero.sh" --salida "$T/out" --nuestras "$SALIDA" --diseno "$T/diseno.md" --calificaciones "$T/calif.json" 2>&1)"; codigo=$?
+TM="$T/out/tablero.md"
+check "tablero: con calificaciones, exit 0"        '[ "$codigo" = 0 ] && ! grep -q "sin calificar" <<<"$salida"'
+check "tablero.md: brecha de impacto marcada"      'grep -q "^| Impacto visual | 2 | 5 | 4 | 4,5 | ⚠️ |$" "$TM"'
+check "tablero.md: sin brecha en legibilidad"      'grep -q "^| Legibilidad | 4 | 4 | 5 | 4,5 |  |$" "$TM"'
+check "tablero.md: notas"                          'grep -q "^- Demasiado plano" "$TM"'
+echo '{"nuestra": {"impacto": 7}}' > "$T/mal.json"
+bash "$SKILL/tablero.sh" --salida "$T/out" --nuestras "$SALIDA" --diseno "$T/diseno.md" --calificaciones "$T/mal.json" >/dev/null 2>&1; codigo=$?
+check "tablero: nota fuera de 1 a 5 → exit 2"     '[ "$codigo" = 2 ]'
+printf -- '---\nnivel_visual: null\n---\n## Referencias\n' > "$T/sin.md"
+salida="$(bash "$SKILL/tablero.sh" --salida "$T/out2" --nuestras "$SALIDA" --diseno "$T/sin.md" 2>&1)"; codigo=$?
+check "tablero: sin referencias → exit 2 y docs/18" '[ "$codigo" = 2 ] && grep -q "docs/18" <<<"$salida"'
+salida="$(bash "$SKILL/tablero.sh" --salida "$T/out3" --nuestras "$SALIDA" --ref "Caída|http://127.0.0.1:59999/" 2>&1)"; codigo=$?
+check "tablero: referencia caída → exit 1, dice cuál" '[ "$codigo" = 1 ] && grep -q "RESULT INCOMPLETO" <<<"$salida" && grep -q "no cargó Caída" <<<"$salida"'
+
 # Lo que el piloto pidió documentar (skill §5 y docs/16 §6).
 SK="$AQUI/../skills/revisar-ux/SKILL.md"; D16="$AQUI/../../../docs/16-diseno-y-ux.md"
 check "skill: contraste de Gemini sin axe se descarta" "grep -q 'violación de axe ni aviso en .resumen.md. \\*\\*se descarta' '$SK'"
@@ -90,6 +127,13 @@ check "skill: una llamada por página"              "grep -q 'una llamada por p�
 check "docs/16: selectedType gemini-api-key"       "grep -q 'oauth-personal' '$D16' && grep -q '\"selectedType\": \"gemini-api-key\"' '$D16'"
 check "docs/16: 402 sin saldo"                     "grep -q '402' '$D16'"
 check "docs/16: herdr server stop"                 "grep -q 'herdr server stop' '$D16'"
+# Catálogo de patrones (docs/18): /ux exige nivel y referencias; el tablero no publica capturas de terceros.
+SU="$AQUI/../skills/ux/SKILL.md"; D18="$AQUI/../../../docs/18-patrones-de-diseno.md"
+check "skill ux: para sin nivel visual ni 3 referencias" "grep -q 'Si falta el nivel o hay menos de 3 referencias: \*\*para y avisa' '$SU'"
+check "skill revisar-ux: tablero con calificaciones" "grep -q 'tablero.sh' '$SK' && grep -q -- '--calificaciones' '$SK'"
+check "skill revisar-ux: capturas de terceros internas" "grep -q 'no se mandan a Gemini' '$SK'"
+check "docs/18: existe y define los tres niveles"  "[ -f '$D18' ] && grep -q 'sobrio' '$D18' && grep -q 'calido' '$D18' && grep -q 'expresivo' '$D18'"
+check "docs/patrones: una ficha por patrón (10)"   "[ \"\$(ls '$AQUI/../../../docs/patrones/'*.md | grep -vc README)\" = 10 ]"
 
 [ "$fallos" = 0 ] || { echo "--- log de capturas"; cat "$SALIDA/log.txt"; }
 echo "$fallos fallos"
