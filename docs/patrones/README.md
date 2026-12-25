@@ -17,6 +17,11 @@ Una ficha por patrón (`docs/18-patrones-de-diseno.md`). Se eligen de aquí las
 | [testimonios-y-confianza.md](testimonios-y-confianza.md) | Testimonios y confianza |
 | [pie-de-pagina.md](pie-de-pagina.md) | Pie de página |
 
+**Contenido para redes y volantes**: segunda familia en
+[`redes/`](redes/README.md) (reel de producto, carrusel de menú, anuncio de
+temporada, historia con llamado, portada y perfil, volante imprimible), con el
+mismo formato y los tamaños y zonas seguras de cada red.
+
 ## Formato de una ficha
 
 ```markdown

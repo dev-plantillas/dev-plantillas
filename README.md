@@ -38,7 +38,7 @@ Estado y prioridades: [`ROADMAP.md`](ROADMAP.md).
 | `docs/14-observabilidad.md` | Trazas, métricas, logs correlacionados, SLOs y alertas con OpenTelemetry (Google o Grafana en Coolify) |
 | `docs/16-diseno-y-ux.md` | Diseño y UX: tokens base y temas, reglas mínimas (contraste AA, áreas táctiles, primero celular, 5 estados, textos), skills `/ux` y `/revisar-ux`, Gemini y Stitch sólo para borradores |
 | `docs/17-ciclo-de-un-proyecto.md` | Ciclo completo de un proyecto con cliente: descubrimiento, prototipo, factibilidad, requerimientos, desarrollo, aceptación, lanzamiento y entrega, cada fase con su puerta, y la matriz RF → issue → prueba |
-| `docs/18-patrones-de-diseno.md` | Catálogo vivo de patrones de diseño (`docs/patrones/`: 10 fichas con referencias reales, antipatrones y cómo se arman con los tokens), nivel visual (sobrio, cálido, expresivo) y 3 referencias por diseño, tablero de comparación de `/revisar-ux` y la rutina mensual propuesta |
+| `docs/18-patrones-de-diseno.md` | Catálogo vivo de patrones de diseño (`docs/patrones/`: 10 fichas de pantallas y 6 de contenido para redes y volantes, con referencias reales, antipatrones y cómo se arman con los tokens), fuentes de consulta por tipo, nivel visual (sobrio, cálido, expresivo) y 3 referencias por diseño, tablero de comparación de `/revisar-ux` y la rutina mensual propuesta |
 | `docs/15-mcp.md` | MCP: servidores que consumen los agentes (`.mcp.json`, permisos, seguridad) y cómo un proyecto expone el suyo (opción `mcp: true` del gateway) |
 
 ## Requisitos

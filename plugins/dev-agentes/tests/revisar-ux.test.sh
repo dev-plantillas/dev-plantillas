@@ -134,6 +134,10 @@ check "skill revisar-ux: tablero con calificaciones" "grep -q 'tablero.sh' '$SK'
 check "skill revisar-ux: capturas de terceros internas" "grep -q 'no se mandan a Gemini' '$SK'"
 check "docs/18: existe y define los tres niveles"  "[ -f '$D18' ] && grep -q 'sobrio' '$D18' && grep -q 'calido' '$D18' && grep -q 'expresivo' '$D18'"
 check "docs/patrones: una ficha por patrón (10)"   "[ \"\$(ls '$AQUI/../../../docs/patrones/'*.md | grep -vc README)\" = 10 ]"
+check "docs/patrones/redes: seis fichas de redes"  "[ \"\$(ls '$AQUI/../../../docs/patrones/redes/'*.md | grep -vc README)\" = 6 ]"
+check "docs/patrones/redes: zona segura 14/35/6 y regla de IA" "grep -q '14 % arriba, 35 % abajo y 6 % a cada lado' '$AQUI/../../../docs/patrones/redes/README.md' && grep -q 'docs/16. §10' '$AQUI/../../../docs/patrones/redes/README.md'"
+check "skill ux: frontend-design sólo en cálido o expresivo" "grep -q 'Si .nivel_visual. es .calido. o .expresivo.' '$SU' && grep -q 'plugin install frontend-design@claude-plugins-official' '$SU'"
+check "docs/18: rutina revisa Meta Ad Library y TikTok Creative Center" "grep -q 'Biblioteca de anuncios de Meta' '$D18' && grep -q 'TikTok Creative Center' '$D18'"
 
 [ "$fallos" = 0 ] || { echo "--- log de capturas"; cat "$SALIDA/log.txt"; }
 echo "$fallos fallos"

@@ -51,6 +51,34 @@ qué se compara (`docs/18-patrones-de-diseno.md` de dev-plantillas).
   plano» (sin jerarquía, sin color de marca, sin fotografía): si el plan cae
   en uno, dilo y corrígelo antes de programar.
 
+## 1c. Nivel cálido o expresivo: brief para `frontend-design`
+
+Si `nivel_visual` es `calido` o `expresivo`, recomienda programar la pantalla
+con la skill `frontend-design` (`docs/16` §9) y deja en el resultado (paso 6)
+este brief, listo para pegar:
+
+```text
+Pantalla: <nombre> — diseño <slug> vN (aprobado). Nivel visual: <cálido|expresivo>.
+Tokens: dirección de vrb <soft|editorial>; usa sólo --vrb-* y los alias del tema
+(<tinte, fuente de títulos, colores plenos>). No inventes colores, fuentes, radios
+ni sombras; si falta uno, dilo en vez de crearlo.
+Referencias (toma la idea, no la pieza: ni textos, ni imágenes, ni código):
+- <Nombre> (<url>) — <qué se toma>
+- <Nombre> (<url>) — <qué se toma>
+- <Nombre> (<url>) — <qué se toma>
+Reglas (docs/16 §1–§4): 375 px primero, áreas táctiles de 44 px, contraste AA,
+foco visible, los 5 estados de la tabla y textos en español claro con verbo.
+```
+
+- Si la skill no está disponible en la sesión, dilo y explica cómo se
+  instala: la persona escribe `/plugin install frontend-design@claude-plugins-official`
+  (tú no instalas plugins ni cambias la configuración). Sin ella, sigue con
+  el mismo brief como guía.
+- Con nivel `sobrio` no la recomiendes: ahí se busca orden, no personalidad
+  extra.
+- Lo que la skill proponga fuera del tema (un color, una fuente, un radio) se
+  corrige antes del PR; `/revisar-ux` lo marca como hallazgo.
+
 ## 2. Quién y para qué
 
 En tres líneas:
@@ -101,6 +129,7 @@ errores que dicen qué hacer. Para Android en auto, también §5.
 
 Un bloque corto en el plan del issue (`plan.md` o la respuesta, si no hay
 issue), con: diseño y versión, nivel visual, las 3 referencias con qué se toma
-de cada una, quién/tarea, tabla de 5 estados, componentes y tokens, y lo que
+de cada una, el brief para `frontend-design` si el nivel es cálido o
+expresivo (§1c), quién/tarea, tabla de 5 estados, componentes y tokens, y lo que
 falta definir. Termina con: «Al terminar, `/revisar-ux` (con el tablero de
 comparación contra estas referencias)».
