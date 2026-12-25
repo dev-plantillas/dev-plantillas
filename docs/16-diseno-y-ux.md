@@ -18,7 +18,7 @@ diseño (borrador → aprobado, docs/06)  →  /ux  →  programar  →  /revisa
 | Tokens base y temas | Una sola escala de espacio, tipo, radio, sombra y color semántico; cada producto es un tema encima | §1 |
 | Reglas mínimas | Contraste, áreas táctiles, primero celular, 5 estados, textos | §2 a §4 |
 | Patrones y nivel visual | Catálogo de patrones con referencias reales; cada diseño declara su nivel visual y 3 referencias | `docs/18`, `docs/patrones/` |
-| `/ux` | Antes de programar una pantalla: nivel visual y referencias (si faltan, para), quién, qué tarea, 5 estados, qué tokens y componentes | `plugins/dev-agentes/skills/ux` |
+| `/ux` | Antes de programar una pantalla: nivel visual y referencias (si faltan, para), quién, qué tarea, 5 estados, qué tokens y componentes; con nivel cálido o expresivo, el brief para `frontend-design` | `plugins/dev-agentes/skills/ux`, §9 |
 | `/revisar-ux` | Antes del MR/PR: capturas a 375, 768 y 1440 px, axe, heurísticas de Nielsen, tablero de comparación contra las referencias (`docs/18` §4) y, si hay, crítica independiente de Gemini | `plugins/dev-agentes/skills/revisar-ux` |
 | CI | axe en los e2e de `angular-app`; Lighthouse de accesibilidad ≥ 95 en `astro-site` | §8 |
 
@@ -211,26 +211,78 @@ desde un boceto), no para decidir:
 Siguientes pasos: correr los e2e de `angular-app` en el CI de la plantilla y en
 el de los proyectos generados, y Lighthouse de accesibilidad para las apps.
 
-## 9. Plugins de terceros: `frontend-design` y `webapp-testing`
+## 9. Skills de terceros: `frontend-design`, `canvas-design`, `brand-guidelines` y `webapp-testing`
 
 **`frontend-design`** (Anthropic, `claude-plugins-official`, Apache-2.0): una
 skill de instrucciones (~2.000 tokens al activarse) que empuja a una identidad
 visual propia y a evitar las estéticas genéricas de la IA. Es una capa de
 **gusto**, no de corrección: no revisa contraste, estados ni textos.
 
-**Recomendación: no instalarlo en las plantillas; referenciarlo.** Las
-plantillas ya fijan la base visual (vrb y el tema del producto), y la skill
-tiende a proponer tipografías y paletas nuevas cuando el brief no fija la
-dirección, justo lo que §1 prohíbe en una pantalla. Sí sirve **en la fase de
-exploración** (§7) o para definir el tema de un producto nuevo, instalado por
-la persona que diseña:
+**Antes no la usábamos** porque, sin un brief que fijara la dirección,
+improvisaba tipografías y paletas nuevas: justo lo que §1 prohíbe en una
+pantalla. **Ahora el proyecto fija la dirección**: cada `diseno.md` declara
+`nivel_visual` y 3 referencias (`docs/18` §3), y el tema del producto tiene sus
+tokens. Con eso la skill recibe un brief cerrado y su sesgo hacia lo
+distintivo trabaja a favor, contra el «demasiado plano».
+
+**Cuándo:** `/ux` la recomienda cuando `nivel_visual` es **cálido** o
+**expresivo** (§1c de la skill). En **sobrio** no hace falta: ahí lo que se
+busca es orden, y la skill tiende a añadir personalidad que el nivel no pide.
+
+**El brief** (lo arma `/ux` y se pega al pedirle la pantalla):
+
+1. **Tokens del tema**: la dirección de vrb (`soft` o `editorial`), los
+   `--vrb-*` y los alias del tema del producto (tinte, fuente de títulos,
+   colores plenos). «No inventes colores, fuentes, radios ni sombras: usa
+   estos; si falta uno, dilo.»
+2. **Nivel visual** y qué hace con los tokens (`docs/18` §1).
+3. **Las 3 referencias** con qué se toma de cada una (sólo enlaces y
+   palabras: ni capturas ni código de la referencia, `docs/18` §5).
+4. **Las reglas de §1 a §4**: tokens sin valores sueltos, reglas mínimas
+   (375 px primero, 44 px, contraste AA, foco), los 5 estados y textos en
+   español claro.
+
+Lo que proponga la skill pasa por `/revisar-ux` como cualquier pantalla; un
+color o una fuente fuera del tema es un hallazgo, no una mejora.
+
+**Instalarla** (la instala la persona, no una sesión; no va en las plantillas
+porque cada quien la activa cuando la necesita):
 
 ```
 /plugin install frontend-design@claude-plugins-official
 ```
 
-Si se usa en un proyecto con vrb, el brief tiene que decir que la dirección
-visual es la de vrb y su tema (la skill respeta lo que el brief fija).
+**`canvas-design`** (Anthropic, `anthropics/skills`, Apache-2.0): crea piezas
+estáticas originales (carteles, gráficos) en dos pasos: escribe una
+«filosofía de diseño» y la expresa en un PNG o PDF con poco texto.
+**Decisión: no se adopta para volantes y carteles de clientes; sólo para
+explorar.** Está pensada para arte con poco texto y su propia dirección,
+mientras que un volante de cliente necesita los datos exactos (precio, fecha,
+teléfono), los colores y fuentes del tema, rebase y CMYK
+(`docs/patrones/redes/volante-imprimible.md`), y que lo edite el cliente o
+la imprenta. Las piezas finales se arman en Canva o Figma con el kit de
+marca. `canvas-design` sirve en la fase 2 (`docs/17`) para probar
+composiciones de un cartel antes de armarlo, como borrador (§7), y sólo con
+imágenes que cumplan §10.
+
+**`brand-guidelines`** (Anthropic, `anthropics/skills`, Apache-2.0): aplica la
+marca **de Anthropic** (colores, tipografías y cómo se usan) a documentos y
+presentaciones. **Decisión: no se instala, pero su estructura es el molde
+para una skill de marca por cliente cuando un cliente la necesite** (muchas
+piezas fuera del sitio: redes, presentaciones, documentos). El molde:
+
+| Sección de `brand-guidelines` | En la skill de un cliente |
+|---|---|
+| Descripción con las palabras que la activan | «marca de <cliente>», «redes de <cliente>», «volante de <cliente>» |
+| Colores: neutros y acentos con su valor | Los tokens del tema del producto (`tokens.json`): `brand`, `brand-fg`, `surface`, `muted`, alias de nivel. Se generan del tema, no se copian a mano |
+| Tipografía: títulos, texto y respaldo | Fuente de títulos y de texto del tema, con su licencia y la fuente de respaldo |
+| Cómo se aplica (jerarquía, color de texto según el fondo, acentos) | Nivel visual (`docs/18` §1), contraste de §2 y las fichas de `docs/patrones/redes/` |
+| Detalles técnicos | Dónde están los archivos de marca del cliente, perfil CMYK para imprimir, kit de Canva |
+
+Vive en el repo de docs del cliente (no en dev-plantillas), la aprueba quien
+aprueba diseños y se actualiza cuando cambia el tema. No se crea hasta que un
+cliente la necesite: el primer candidato es el piloto de redes de dos-delicias
+(`docs/18` §7).
 
 **`webapp-testing`** (Anthropic, `anthropics/skills`): Playwright en Python para
 probar apps locales (levanta el servidor, captura, lee la consola). `/revisar-ux`
@@ -259,5 +311,7 @@ detalle de estilo.
 - Android for Cars, calidad: <https://developer.android.com/docs/quality-guidelines/car-app-quality>
 - NHTSA, Visual-Manual Driver Distraction Guidelines (2013)
 - Mejorar el diseño frontend con skills: <https://claude.com/blog/improving-frontend-design-through-skills>
+- `frontend-design`: <https://github.com/anthropics/claude-plugins-official/tree/main/plugins/frontend-design>
+- `canvas-design` y `brand-guidelines`: <https://github.com/anthropics/skills/tree/main/skills>
 - Revisión con capturas en tres anchos: <https://github.com/AslanMazhidov/design-review-skill>
 - Stitch: <https://developers.googleblog.com/stitch-a-new-way-to-design-uis/> · <https://github.com/gemini-cli-extensions/stitch>

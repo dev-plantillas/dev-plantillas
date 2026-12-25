@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Comprueba que las referencias del catálogo de patrones sigan vivas.
 
-Lee las tablas «## Referencias» de docs/patrones/*.md (docs/18) y pide cada
+Lee las tablas «## Referencias» de docs/patrones/**/*.md (docs/18; también las
+familias en subcarpetas, como docs/patrones/redes/) y pide cada
 enlace. Una referencia que ya no carga, o que redirige a otro dominio (el sitio
 se vendió, cerró o se volvió otra cosa), sale como candidata a caducar: la
 rutina mensual (docs/18 §6) la revisa a mano y la cambia en su PR.
 
   python scripts/comprobar-referencias.py              # todas las fichas
   python scripts/comprobar-referencias.py hero.md      # sólo esas
+  python scripts/comprobar-referencias.py redes/reel-de-producto.md
   python scripts/comprobar-referencias.py --sin-red    # sólo el formato de las fichas
 
 Exit 0 = todas cargan (y el formato está bien), 1 = alguna no, 2 = error de uso.
@@ -91,6 +93,14 @@ def pedir(url: str) -> str | None:
     return None
 
 
+def nombre(ficha: Path) -> str:
+    """Ruta de la ficha dentro de docs/patrones (redes/reel-de-producto.md)."""
+    try:
+        return ficha.resolve().relative_to(PATRONES).as_posix()
+    except ValueError:
+        return ficha.name
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("fichas", nargs="*", help="fichas de docs/patrones (por defecto, todas)")
@@ -100,7 +110,7 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     fichas = [PATRONES / f for f in args.fichas] or sorted(
-        p for p in PATRONES.glob("*.md") if p.name != "README.md"
+        p for p in PATRONES.rglob("*.md") if p.name != "README.md"
     )
     if not fichas:
         print(f"comprobar-referencias: no hay fichas en {PATRONES}", file=sys.stderr)
@@ -113,14 +123,14 @@ def main() -> int:
             return 2
         refs, problemas = referencias(ficha)
         for p in problemas:
-            print(f"formato: {ficha.name}: {p}")
+            print(f"formato: {nombre(ficha)}: {p}")
             fallos += 1
         todas += [(ficha, r) for r in refs]
     if not args.sin_red:
         with ThreadPoolExecutor(max_workers=8) as ex:
             for (ficha, r), motivo in zip(todas, ex.map(lambda fr: pedir(fr[1]["url"]), todas)):
                 if motivo:
-                    print(f"caducada?: {ficha.name}: {r['nombre']} ({r['url']}): {motivo}")
+                    print(f"caducada?: {nombre(ficha)}: {r['nombre']} ({r['url']}): {motivo}")
                     fallos += 1
     print(f"RESULT {'OK' if not fallos else 'FAIL'} {len(todas)} referencias en {len(fichas)} fichas · {fallos} problemas")
     return 1 if fallos else 0
