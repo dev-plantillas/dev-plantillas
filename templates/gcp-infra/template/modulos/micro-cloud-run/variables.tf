@@ -12,7 +12,7 @@ variable "contexto" {
     pool_wif      = string
     bucket_builds = optional(string)
     red = optional(object({
-      red   = string
+      red    = string
       subred = string
     }))
   })

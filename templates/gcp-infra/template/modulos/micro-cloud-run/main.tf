@@ -23,11 +23,11 @@ locals {
   region   = var.contexto.region
   sufijo   = "iam.gserviceaccount.com"
 
-  id_ejecucion    = coalesce(var.id_cuenta_ejecucion, "${var.nombre}-sa")
-  id_despliegue   = "${var.nombre}-ci"
-  email_ejecucion = "${local.id_ejecucion}@${local.proyecto}.${local.sufijo}"
-  email_despliegue = "${local.id_despliegue}@${local.proyecto}.${local.sufijo}"
-  miembro_ejecucion = "serviceAccount:${local.email_ejecucion}"
+  id_ejecucion       = coalesce(var.id_cuenta_ejecucion, "${var.nombre}-sa")
+  id_despliegue      = "${var.nombre}-ci"
+  email_ejecucion    = "${local.id_ejecucion}@${local.proyecto}.${local.sufijo}"
+  email_despliegue   = "${local.id_despliegue}@${local.proyecto}.${local.sufijo}"
+  miembro_ejecucion  = "serviceAccount:${local.email_ejecucion}"
   miembro_despliegue = "serviceAccount:${local.email_despliegue}"
 
   # El pool mapea el repo a attribute.repository para GitHub y para GitLab
