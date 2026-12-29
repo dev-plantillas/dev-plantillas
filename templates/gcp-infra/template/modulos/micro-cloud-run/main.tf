@@ -29,6 +29,8 @@ locals {
   email_despliegue   = "${local.id_despliegue}@${local.proyecto}.${local.sufijo}"
   miembro_ejecucion  = "serviceAccount:${local.email_ejecucion}"
   miembro_despliegue = "serviceAccount:${local.email_despliegue}"
+  ruta_ejecucion     = "projects/${local.proyecto}/serviceAccounts/${local.email_ejecucion}"
+  ruta_despliegue    = "projects/${local.proyecto}/serviceAccounts/${local.email_despliegue}"
 
   # El pool mapea el repo a attribute.repository para GitHub y para GitLab
   # (preparacion/preparar-proyecto.sh): un solo principalSet sirve a los dos.
@@ -104,24 +106,26 @@ resource "google_project_iam_member" "despliegue" {
 
 # Solo el repo del micro puede usar la cuenta de despliegue (sin llaves JSON).
 resource "google_service_account_iam_member" "wif_despliegue" {
-  service_account_id = google_service_account.despliegue.name
+  service_account_id = local.ruta_despliegue
   role               = "roles/iam.workloadIdentityUser"
   member             = local.principal_repo
+  depends_on         = [google_service_account.despliegue]
 }
 
 # El deploy crea revisiones que corren como la cuenta de ejecución.
 resource "google_service_account_iam_member" "despliegue_usa_ejecucion" {
-  service_account_id = google_service_account.ejecucion.name
+  service_account_id = local.ruta_ejecucion
   role               = "roles/iam.serviceAccountUser"
   member             = local.miembro_despliegue
-  depends_on         = [google_service_account.despliegue]
+  depends_on         = [google_service_account.ejecucion, google_service_account.despliegue]
 }
 
 # Cloud Build corre como la cuenta de despliegue.
 resource "google_service_account_iam_member" "despliegue_se_usa" {
-  service_account_id = google_service_account.despliegue.name
+  service_account_id = local.ruta_despliegue
   role               = "roles/iam.serviceAccountUser"
   member             = local.miembro_despliegue
+  depends_on         = [google_service_account.despliegue]
 }
 
 resource "google_storage_bucket_iam_member" "despliegue_fuentes" {
@@ -154,7 +158,7 @@ resource "google_artifact_registry_repository" "imagenes" {
 resource "google_artifact_registry_repository_iam_member" "despliegue_escribe" {
   project    = local.proyecto
   location   = local.region
-  repository = local.crear_repo_imagenes ? google_artifact_registry_repository.imagenes[0].name : local.repo_imagenes
+  repository = local.crear_repo_imagenes ? google_artifact_registry_repository.imagenes[0].repository_id : local.repo_imagenes
   role       = "roles/artifactregistry.writer"
   member     = local.miembro_despliegue
   depends_on = [google_service_account.despliegue]

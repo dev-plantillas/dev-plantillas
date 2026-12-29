@@ -111,7 +111,7 @@ run "secretos_pubsub_y_cloudsql" {
     error_message = "Solo la cuenta de ejecución lee los secretos, y solo los lee."
   }
   assert {
-    condition     = tolist(google_cloud_run_v2_service.servicio.template[0].volumes[0].cloud_sql_instance[0].instances) == ["demo-dev:us-central1:principal"]
+    condition     = length(google_cloud_run_v2_service.servicio.template[0].volumes[0].cloud_sql_instance[0].instances) == 1 && contains(google_cloud_run_v2_service.servicio.template[0].volumes[0].cloud_sql_instance[0].instances, "demo-dev:us-central1:principal")
     error_message = "cloudsql por nombre se completa con proyecto y región."
   }
   assert {
@@ -147,7 +147,7 @@ run "roles_sin_admin_ni_primitivos" {
     error_message = "Las cuentas del micro no reciben roles primitivos ni de admin."
   }
   assert {
-    condition     = tolist(google_cloud_run_v2_service.servicio.template[0].volumes[0].cloud_sql_instance[0].instances) == ["otro-proyecto:us-east1:base"]
+    condition     = length(google_cloud_run_v2_service.servicio.template[0].volumes[0].cloud_sql_instance[0].instances) == 1 && contains(google_cloud_run_v2_service.servicio.template[0].volumes[0].cloud_sql_instance[0].instances, "otro-proyecto:us-east1:base")
     error_message = "cloudsql con proyecto:región:instancia se usa tal cual."
   }
 }
