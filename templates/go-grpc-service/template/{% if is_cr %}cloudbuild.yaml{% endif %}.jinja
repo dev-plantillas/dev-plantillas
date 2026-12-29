@@ -16,6 +16,10 @@ steps:
       - Dockerfile
       - -t
       - ${_IMAGE}
+{%- if is_crt %}
+      - --build-arg
+      - OTEL_RESOURCE_ATTRIBUTES=${_OTEL_RESOURCE_ATTRIBUTES}
+{%- endif %}
       - .
 
 images:
@@ -25,3 +29,10 @@ options:
   logging: CLOUD_LOGGING_ONLY
 
 timeout: 1200s
+{%- if is_crt %}
+
+# Con gcp-infra el deploy solo cambia la imagen: la versión y el ambiente
+# viajan en ella (los pasa la pipeline).
+substitutions:
+  _OTEL_RESOURCE_ATTRIBUTES: "service.version=dev,deployment.environment=dev"
+{%- endif %}

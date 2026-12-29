@@ -1,0 +1,9 @@
+# Estado de prod en el bucket que crea preparacion/preparar-proyecto.sh
+# (versionado, acceso uniforme, sin acceso público). El backend gcs bloquea el
+# estado con un objeto .tflock: dos apply a la vez no se pisan.
+terraform {
+  backend "gcs" {
+    bucket = "{{ proyecto_prod }}-tfstate"
+    prefix = "ambientes/prod"
+  }
+}

@@ -251,7 +251,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: qa
-{%- if is_cr %}
+{%- if is_crg %}
       cloudrun_yaml: cloudrun.qa.yaml
 {%- endif %}
       image_tag: {{ '${{ github.ref_name }}' }}
@@ -270,7 +270,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: prod
-{%- if is_cr %}
+{%- if is_crg %}
       cloudrun_yaml: cloudrun.prod.yaml
 {%- endif %}
       image_tag: {{ '${{ github.ref_name }}' }}
@@ -291,7 +291,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: prod
-{%- if is_cr %}
+{%- if is_crg %}
       cloudrun_yaml: cloudrun.prod.yaml
 {%- endif %}
       image_tag: {{ '${{ inputs.tag }}' }}

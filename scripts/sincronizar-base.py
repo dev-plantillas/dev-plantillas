@@ -65,6 +65,7 @@ DUEÑO_DEFAULT = {
     "astro-site": "@mi-org/frontend",
     "android-app": "@mi-org/movil",
     "e2e-tests": "@mi-org/qa",
+    "gcp-infra": "@{{ org }}/plataforma",
 }
 
 COPIAS = {

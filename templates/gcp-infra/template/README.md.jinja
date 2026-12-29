@@ -1,0 +1,94 @@
+# {{ repo_name }}
+
+Infraestructura de GCP del proyecto con {{ herramienta_nombre }} {{ v_herramienta }}
+(compatible con {{ 'Terraform' if tofu else 'OpenTofu' }}). Los micros de Cloud Run se
+declaran con el módulo [`micro-cloud-run`](modulos/micro-cloud-run/README.md):
+un bloque por micro, con quién puede llamarlo.
+
+| Ambiente | Proyecto de GCP |
+|---|---|
+| dev  | `{{ proyecto_dev }}` |
+| qa   | `{{ proyecto_qa }}` |
+| prod | `{{ proyecto_prod }}` |
+
+## Flujo
+
+1. Rama y PR/MR con el cambio (por ejemplo, un micro nuevo en
+   `ambientes/<ambiente>/micros.tf`).
+2. El CI corre `fmt`, `validate`, `tflint`, trivy, las pruebas de los módulos
+   (proveedor simulado) y, por ambiente, `plan`, el chequeo de permisos y el
+   mapa de quién llama a quién. Lo deja en el PR/MR.
+3. Al fusionar en main, el CI vuelve a planear y espera la aprobación de una
+   persona en el environment de cada ambiente (dev, después qa y después
+   prod).{% if ci_gh %} Se aprueba desde la app de GitHub en el teléfono.{% else %} Se aprueba
+   desde la web de GitLab en el teléfono (job manual `aplicar:<ambiente>`).{% endif %}
+4. El apply aplica exactamente el plan aprobado.
+
+Nadie corre `apply` desde su máquina.
+
+## Preparación inicial (una vez por ambiente)
+
+La hace quien administra el proyecto, con sus credenciales. Es la única vez
+que se usa la consola o gcloud a mano:
+
+```bash
+./preparacion/preparar-proyecto.sh dev    # y qa, prod
+```
+
+Crea las APIs, el bucket del estado (`<proyecto>-tfstate`, versionado), el de
+Cloud Build, el pool de Workload Identity `{{ pool_wif }}` con proveedores de GitHub y
+de GitLab, y las cuentas `infra-plan` (lectura, para los PR/MR) e `infra-apply`
+(solo desde el environment protegido). Al final imprime las variables del CI.
+
+## CI
+{%- if ci_gh %}
+
+`.github/workflows/infra.yml`. En Settings:
+
+- **Variables** (Secrets and variables > Actions > Variables), por ambiente
+  (`DEV`, `QA`, `PROD`): `GCP_WIF_PROVIDER_<AMB>`, `GCP_PLAN_SA_<AMB>` y
+  `GCP_APPLY_SA_<AMB>`. Las imprime la preparación inicial. No son secretos.
+- **Environments** `dev`, `qa` y `prod`: *Required reviewers* (al menos una
+  persona), *Prevent self-review* y *Deployment branches* = `main`.
+- **Rulesets** de `main`: PR obligatorio con el check `infra / calidad` y los
+  `plan-pr` en verde.
+{%- else %}
+
+`.gitlab-ci.yml`. En Settings > CI/CD:
+
+- **Variables** con *Environment scope* = `dev`, `qa` o `prod`: `GCP_WIF_AUD`,
+  `GCP_PLAN_SA` y `GCP_APPLY_SA` (esta última *Protected*). Las imprime la
+  preparación inicial. No son secretos.
+- **Protected environments** `dev`, `qa` y `prod`: *Allowed to deploy* = quienes
+  aprueban; con GitLab Premium, además *Approval rules*.
+- Opcional: `INFRA_BOT_TOKEN` (project access token, scope `api`, rol Reporter,
+  *Masked*) para que el plan quede como nota en el MR. Sin ella, el resumen
+  aparece en el widget de Terraform del MR y el plan completo en el log.
+- **Protected branches** `main`: merge solo por MR, con el pipeline en verde.
+{%- endif %}
+
+La herramienta y sus versiones están fijas: {{ herramienta_nombre }} {{ v_herramienta }},
+provider `hashicorp/google` {{ v_google }}, tflint {{ v_tflint }} (ruleset de Google
+{{ v_tflint_google }}) y trivy {{ v_trivy }}. Se suben con `copier update` (o Renovate).
+
+## Local
+
+```bash
+make verificar            # lo mismo que el CI sin credenciales
+make plan AMBIENTE=dev    # necesita credenciales de lectura (gcloud auth application-default login)
+make mapa AMBIENTE=dev    # quién llama a quién, del último plan
+```
+
+## Chequeo de permisos
+
+`scripts/permisos.py` lee el plan en JSON y rechaza:
+
+- `allUsers` o `allAuthenticatedUsers` fuera de un servicio público, e ingress
+  abierto o IAM apagado en un servicio no público;
+- roles primitivos (owner, editor, viewer) y roles de admin o
+  `serviceAccountUser`/`serviceAccountTokenCreator` de proyecto en cuentas de
+  ejecución;
+- comodines en roles o miembros, y un `principalSet` de todo el pool.
+
+Las pruebas (`scripts/test_permisos.py`) tienen casos que pasan y casos que
+fallan.

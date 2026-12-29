@@ -1,0 +1,13 @@
+# Versiones fijas: el CI usa {{ herramienta_nombre }} {{ v_herramienta }} (README).
+# El código sirve igual con Terraform >= 1.9 y OpenTofu >= 1.9. Renovate propone
+# las subidas; el primer `init` crea .terraform.lock.hcl y se commitea.
+terraform {
+  required_version = ">= 1.9.0"
+
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = "{{ v_google }}"
+    }
+  }
+}

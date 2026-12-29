@@ -1,0 +1,233 @@
+# Infraestructura con {{ herramienta_nombre }} {{ v_herramienta }} (docs/19 de dev-plantillas).
+#
+#   MR     calidad (fmt, validate, tflint, trivy, terraform test, pruebas del
+#          chequeo) + plan por ambiente con chequeo de permisos y mapa de
+#          llamadas: resumen en el widget del MR y nota en el MR (si existe la
+#          variable INFRA_BOT_TOKEN).
+#   main   plan por ambiente -> aplicar:<ambiente>, manual, en el environment
+#          protegido del ambiente: solo lo corre quien puede desplegar ahí (y
+#          las approval rules, si el plan de GitLab las tiene). Se aprueba desde
+#          la web de GitLab en el teléfono. Aplica el MISMO plan.
+#
+# Sin llaves JSON: Workload Identity Federation (id_tokens). infra-plan
+# (lectura) para los MR; infra-apply solo desde el environment protegido.
+
+# >>> base común (se actualiza con copier update; lo propio va fuera del bloque)
+# Base común de dev-plantillas (gitleaks y título del MR): .gitlab/base.gitlab-ci.yml
+include:
+  - local: .gitlab/base.gitlab-ci.yml
+# <<< base común
+
+stages:
+  - calidad
+  - plan
+  - aplicar
+
+variables:
+  HERRAMIENTA_IMAGE: "{{ 'ghcr.io/opentofu/opentofu:' ~ v_tofu if tofu else 'hashicorp/terraform:' ~ v_terraform }}"
+  TFLINT_IMAGE: "ghcr.io/terraform-linters/tflint:v{{ v_tflint }}"
+  TRIVY_IMAGE: "aquasec/trivy:{{ v_trivy }}"
+  PYTHON_IMAGE: "python:3.13-alpine"
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+.herramienta:
+  image:
+    name: $HERRAMIENTA_IMAGE
+    entrypoint: [""]
+
+# -----------------------------------------------------------------------------
+# Calidad (sin credenciales)
+# -----------------------------------------------------------------------------
+formato-y-validacion:
+  extends: .herramienta
+  stage: calidad
+  script:
+    - {{ bin }} fmt -check -recursive -diff
+    - |
+      for d in modulos/* ambientes/*; do
+        echo "== $d"
+        {{ bin }} -chdir="$d" init -backend=false -input=false >/dev/null
+        {{ bin }} -chdir="$d" validate
+      done
+    # Pruebas de los módulos con el proveedor simulado.
+    - |
+      for d in modulos/*; do
+        [ -d "$d/tests" ] || continue
+        {{ bin }} -chdir="$d" test
+      done
+
+pruebas-permisos:
+  stage: calidad
+  image: $PYTHON_IMAGE
+  script:
+    - python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+tflint:
+  stage: calidad
+  image:
+    name: $TFLINT_IMAGE
+    entrypoint: [""]
+  script:
+    - tflint --init
+    - tflint --recursive --format compact
+
+trivy:
+  stage: calidad
+  image:
+    name: $TRIVY_IMAGE
+    entrypoint: [""]
+  script:
+    - trivy config --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore .
+
+# -----------------------------------------------------------------------------
+# Plan por ambiente
+# -----------------------------------------------------------------------------
+# Credencial de GCP sin llaves: el id_token del job + external_account.
+.gcp-wif: &gcp-wif
+  - |
+    : "${GCP_WIF_AUD:?Falta GCP_WIF_AUD (variable con environment scope = $AMBIENTE)}"
+    : "${GCP_SA:?Falta la cuenta de servicio de este job (GCP_PLAN_SA / GCP_APPLY_SA)}"
+    printf '%s' "$GCP_ID_TOKEN" > "$CI_PROJECT_DIR/.oidc-token"
+    cat > "$CI_PROJECT_DIR/.gcp-creds.json" <<EOF
+    {
+      "type": "external_account",
+      "audience": "//${GCP_WIF_AUD#https://}",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "token_url": "https://sts.googleapis.com/v1/token",
+      "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${GCP_SA}:generateAccessToken",
+      "credential_source": { "file": "$CI_PROJECT_DIR/.oidc-token", "format": { "type": "text" } }
+    }
+    EOF
+    export GOOGLE_APPLICATION_CREDENTIALS="$CI_PROJECT_DIR/.gcp-creds.json"
+
+.plan:
+  extends: .herramienta
+  stage: plan
+  needs: [formato-y-validacion, pruebas-permisos, tflint, trivy]
+  # Solo para recibir las variables del ambiente; no es un deploy.
+  environment:
+    name: $AMBIENTE
+    action: prepare
+  id_tokens:
+    GCP_ID_TOKEN:
+      aud: $GCP_WIF_AUD
+  variables:
+    GCP_SA: $GCP_PLAN_SA
+  rules:
+    # Los MR desde forks no reciben las variables: no planean.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - apk add --no-cache python3 >/dev/null
+    - *gcp-wif
+    - cd "ambientes/$AMBIENTE"
+    - {{ bin }} init -input=false
+    - |
+      set +e
+      {{ bin }} plan -input=false -lock-timeout=5m -no-color -out=plan.tfplan > plan.txt 2>&1
+      codigo=$?
+      set -e
+      cat plan.txt
+      [ "$codigo" -eq 0 ] || exit "$codigo"
+    - {{ bin }} show -json plan.tfplan > plan.json
+    # Resumen para el widget del MR (create/update/delete).
+    - |
+      python3 - <<'EOF'
+      import json
+      plan = json.load(open("plan.json"))
+      cuenta = {"create": 0, "update": 0, "delete": 0}
+      for r in plan.get("resource_changes", []):
+          for a in r["change"]["actions"]:
+              if a in cuenta:
+                  cuenta[a] += 1
+      json.dump(cuenta, open("plan-resumen.json", "w"))
+      EOF
+    - python3 ../../scripts/permisos.py mapa plan.json > mapa.md
+    - |
+      set +e
+      python3 ../../scripts/permisos.py chequear plan.json > permisos.txt 2>&1
+      permisos=$?
+      set -e
+      cat permisos.txt
+      if [ -n "${INFRA_BOT_TOKEN:-}" ] && [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then
+        python3 ../../scripts/nota_mr.py "$AMBIENTE" "$permisos" || echo "No se pudo comentar en el MR (sigue el job)."
+      fi
+      exit "$permisos"
+  artifacts:
+    when: always
+    expire_in: 3 days
+    paths:
+      - ambientes/$AMBIENTE/plan.tfplan
+      - ambientes/$AMBIENTE/plan.txt
+      - ambientes/$AMBIENTE/mapa.md
+      - ambientes/$AMBIENTE/permisos.txt
+    reports:
+      terraform: ambientes/$AMBIENTE/plan-resumen.json
+
+plan:dev:
+  extends: .plan
+  variables:
+    AMBIENTE: dev
+
+plan:qa:
+  extends: .plan
+  variables:
+    AMBIENTE: qa
+
+plan:prod:
+  extends: .plan
+  variables:
+    AMBIENTE: prod
+
+# -----------------------------------------------------------------------------
+# Apply: solo main, manual, en el environment protegido del ambiente
+# -----------------------------------------------------------------------------
+# Settings > CI/CD > Protected environments: dev, qa y prod con "Allowed to
+# deploy" = quienes aprueban. GCP_APPLY_SA va como variable Protected con el
+# environment scope del ambiente: solo llega a este job.
+.aplicar:
+  extends: .herramienta
+  stage: aplicar
+  environment:
+    name: $AMBIENTE
+    action: start
+  id_tokens:
+    GCP_ID_TOKEN:
+      aud: $GCP_WIF_AUD
+  variables:
+    GCP_SA: $GCP_APPLY_SA
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  allow_failure: false
+  resource_group: infra-$AMBIENTE
+  script:
+    - *gcp-wif
+    - cd "ambientes/$AMBIENTE"
+    - {{ bin }} init -input=false
+    - {{ bin }} apply -input=false -lock-timeout=5m plan.tfplan
+
+aplicar:dev:
+  extends: .aplicar
+  needs: [plan:dev]
+  variables:
+    AMBIENTE: dev
+
+aplicar:qa:
+  extends: .aplicar
+  needs: [plan:qa, aplicar:dev]
+  variables:
+    AMBIENTE: qa
+
+aplicar:prod:
+  extends: .aplicar
+  needs: [plan:prod, aplicar:qa]
+  variables:
+    AMBIENTE: prod

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Deja (o actualiza) en el MR una nota con el plan, el chequeo y el mapa.
+
+Lo llama el job plan:<ambiente> desde ambientes/<ambiente>, si existe la
+variable INFRA_BOT_TOKEN (project access token con scope api, rol Reporter,
+Masked). Sin dependencias fuera de la biblioteca estándar.
+
+  python3 ../../scripts/nota_mr.py <ambiente> <código del chequeo>
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import urllib.request
+
+
+def leer(ruta: str, limite: int) -> str:
+    try:
+        texto = open(ruta, encoding="utf-8").read()
+    except OSError:
+        return "(sin datos)"
+    return texto if len(texto) <= limite else texto[:limite] + "\n… (recortado; el plan completo está en el log del job)"
+
+
+def api(metodo: str, ruta: str, datos: dict | None = None):
+    url = f"{os.environ['CI_API_V4_URL']}/projects/{os.environ['CI_PROJECT_ID']}{ruta}"
+    cuerpo = json.dumps(datos).encode() if datos is not None else None
+    pedido = urllib.request.Request(url, data=cuerpo, method=metodo, headers={
+        "PRIVATE-TOKEN": os.environ["INFRA_BOT_TOKEN"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(pedido, timeout=30) as r:
+        return json.load(r)
+
+
+def main() -> int:
+    ambiente, codigo = sys.argv[1], sys.argv[2]
+    marca = f"<!-- infra-plan:{ambiente} -->"
+    ok = codigo == "0"
+    cuerpo = "\n".join([
+        marca,
+        f"### Plan de `{ambiente}`",
+        "",
+        "✅ Permisos dentro de las reglas." if ok else "❌ **Permisos fuera de las reglas** (el job falla):",
+        "```", leer("permisos.txt", 5000), "```",
+        "",
+        "#### Quién llama a quién",
+        leer("mapa.md", 20000),
+        "<details><summary>Plan</summary>",
+        "",
+        "```", leer("plan.txt", 900000), "```",
+        "</details>",
+    ])
+    iid = os.environ["CI_MERGE_REQUEST_IID"]
+    notas = api("GET", f"/merge_requests/{iid}/notes?per_page=100&sort=desc")
+    previa = next((n for n in notas if str(n.get("body", "")).startswith(marca)), None)
+    if previa:
+        api("PUT", f"/merge_requests/{iid}/notes/{previa['id']}", {"body": cuerpo})
+    else:
+        api("POST", f"/merge_requests/{iid}/notes", {"body": cuerpo})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

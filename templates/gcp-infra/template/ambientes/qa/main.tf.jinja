@@ -1,0 +1,31 @@
+# Ambiente qa: proyecto {{ proyecto_qa }}. Un ambiente = un proyecto de GCP
+# con su propio estado. Los micros van en micros.tf, los temas en temas.tf.
+
+provider "google" {
+  project = var.proyecto
+  region  = var.region
+
+  default_labels = {
+    ambiente       = var.ambiente
+    gestionado-por = "terraform"
+  }
+}
+
+data "google_project" "este" {
+  project_id = var.proyecto
+}
+
+locals {
+  # Lo que todos los micros del ambiente comparten (módulo micro-cloud-run).
+  contexto = {
+    proyecto      = var.proyecto
+    region        = var.region
+    ambiente      = var.ambiente
+    pool_wif      = "projects/${data.google_project.este.number}/locations/global/workloadIdentityPools/${var.pool_wif}"
+    bucket_builds = "${var.proyecto}_cloudbuild"
+    red = var.crear_red ? {
+      red    = google_compute_network.principal[0].id
+      subred = google_compute_subnetwork.principal[0].id
+    } : null
+  }
+}

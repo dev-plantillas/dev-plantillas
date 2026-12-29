@@ -1,4 +1,163 @@
-# CI/CD setup — {{ repo_name }}
+{% if is_crt %}{%- set mod = repo_name | replace('-', '_') -%}
+{%- set repo_ruta = module_path.split('/', 1)[1] -%}
+# CI/CD setup — {{ repo_name }} (gcp-infra)
+
+El esqueleto del servicio en GCP lo administra el repo de infraestructura
+`gcp-infra` (plantilla `gcp-infra`, docs/19 de dev-plantillas) con el módulo
+`micro-cloud-run`. Cuentas de servicio, IAM, quién puede llamar, secretos
+(referencias), red, escalado y variables de entorno viven ahí, en un bloque por
+ambiente. Este repo solo construye la imagen con Cloud Build y la despliega con
+`gcloud run deploy --image`, sin llaves JSON (Workload Identity Federation).
+
+```bash
+git tag qa-v0.1.0   && git push origin qa-v0.1.0     # build + deploy a QA
+git tag prod-v0.1.0 && git push origin prod-v0.1.0   # build + deploy a prod (auto salvo migraciones)
+```
+
+Cada ambiente es otro proyecto de GCP: el servicio se llama `{{ repo_name }}` en
+todos y el proyecto sale de la variable `GCP_PROJECT` del ambiente.
+
+---
+
+## 1. Agrega este bloque al repo `gcp-infra`
+
+En `ambientes/qa/micros.tf` y `ambientes/prod/micros.tf` (y `dev` si lo usas),
+cambiando `SERVICE_ENV` y lo que sea propio del ambiente. Abre el PR/MR en
+`gcp-infra`: el CI muestra el plan, el chequeo de permisos y el mapa de quién
+llama a quién; una persona aprueba el apply.
+
+```hcl
+module "{{ mod }}" {
+  source   = "../../modulos/micro-cloud-run"
+  contexto = local.contexto
+
+  nombre      = "{{ repo_name }}"
+  repositorio = "{{ repo_ruta }}"
+
+  # Quién puede invocarlo (roles/run.invoker solo para esas cuentas).
+  pueden_llamarme = ["api-gateway"]
+
+  http2  = true # gRPC (h2c)
+  puerto = {{ grpc_port }}
+
+  secretos     = ["{{ service_name }}-database-url"]
+  env_secretos = { DATABASE_URL = "{{ service_name }}-database-url" }
+  usa          = { cloudsql = "<instancia>" } # nombre en el mismo proyecto, o proyecto:región:instancia
+
+  env = {
+    APP_ENV           = "production"
+    SERVICE_ENV       = "qa" # prod en ambientes/prod
+    GRPC_PORT         = "{{ grpc_port }}"
+    LOG_LEVEL         = "info"
+    OTEL_SERVICE_NAME = "{{ repo_name }}"
+  }
+
+  escalado = { min = 0, max = 5 }
+
+  # Después del primer deploy (la imagen de relleno no responde gRPC):
+  # sonda = { tipo = "grpc" }
+}
+
+output "{{ mod }}" {
+  description = "Variables del CI de {{ repo_name }} en este ambiente."
+  value       = module.{{ mod }}.variables_ci
+}
+```
+
+`OTEL_RESOURCE_ATTRIBUTES` no va en el bloque: la versión y el ambiente viajan
+en la imagen (`cloudbuild.yaml` los pasa al `Dockerfile`), porque el deploy solo
+cambia la imagen.
+
+## 2. Valor del secreto (una persona, una vez por ambiente)
+
+El módulo crea el secreto vacío y da lectura a `{{ repo_name }}-sa`. El valor no
+pasa por Terraform ni por el repo:
+
+```bash
+read -rs DATABASE_URL   # postgres://{{ db_schema }}_user:<password>@/<db>?host=/cloudsql/<proyecto>:<región>:<instancia>
+printf '%s' "$DATABASE_URL" | gcloud secrets versions add {{ service_name }}-database-url --data-file=- --project <proyecto-del-ambiente>
+```
+
+## 3. Base de datos (una vez por ambiente, como superusuario)
+
+```sql
+CREATE USER {{ db_schema }}_user WITH LOGIN PASSWORD '<password>';
+```
+
+Aplicar el schema con `scripts/apply_migration.sh` (por
+[Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/postgres/sql-proxy)) y
+dar los grants:
+
+```sql
+GRANT USAGE ON SCHEMA {{ db_schema }} TO {{ db_schema }}_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {{ db_schema }} TO {{ db_schema }}_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA {{ db_schema }}
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {{ db_schema }}_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA {{ db_schema }}
+  GRANT USAGE, SELECT ON SEQUENCES TO {{ db_schema }}_user;
+```
+
+## 4. Variables del CI, por ambiente
+
+Después del apply, `tofu output {{ mod }}` (o `terraform output`) en
+`ambientes/<ambiente>` da `GCP_PROJECT` y `GCP_DEPLOYER_SA`. El proveedor de
+WIF lo imprimió la preparación inicial del proyecto. No son secretos.
+{%- if ci_provider == 'gitlab' %}
+
+Settings > CI/CD > Variables, con *Environment scope* = `qa` o `prod`:
+
+| Variable | Valor |
+|---|---|
+| `GCP_PROJECT`     | proyecto del ambiente |
+| `GCP_DEPLOYER_SA` | `{{ repo_name }}-ci@<proyecto>.iam.gserviceaccount.com` |
+| `GCP_WIF_AUD`     | `https://iam.googleapis.com/projects/<número>/locations/global/workloadIdentityPools/ci-pool/providers/gitlab` |
+
+Settings > Repository > **Protected tags**: `prod-v*` solo Maintainers;
+`qa-v*` Developers + Maintainers. Si marcas variables como *Protected*, hazlo
+después de proteger los tags.
+{%- else %}
+
+Settings > **Environments** > `qa` y `prod` > Environment variables:
+
+| Variable | Valor |
+|---|---|
+| `GCP_PROJECT`      | proyecto del ambiente |
+| `GCP_DEPLOYER_SA`  | `{{ repo_name }}-ci@<proyecto>.iam.gserviceaccount.com` |
+| `GCP_WIF_PROVIDER` | `projects/<número>/locations/global/workloadIdentityPools/ci-pool/providers/github` |
+
+Settings > Rules > **Rulesets**: un *tag ruleset* sobre `prod-v*` (crear,
+mover y borrar solo maintainers). En el environment `prod`: *Deployment
+branches and tags* = tags `prod-v*` y *Required reviewers*.
+{%- endif %}
+
+---
+
+## Release
+
+1. `test`: `go mod download`, `go mod verify`, `go vet`, `go test`, `go mod vendor`.
+2. Release: auth WIF como `{{ repo_name }}-ci` → Cloud Build construye y publica
+   la imagen (corre como esa misma cuenta) → `gcloud run deploy --image`.
+3. Prod: la guarda compara contra el tag `prod-v*` anterior; si el rango toca
+   `migrations/`, aplica el SQL antes y lanza el override.
+
+Cambiar variables, escalado, secretos o quién puede llamar es un PR/MR en
+`gcp-infra`, no en este repo. El apply crea una revisión nueva con la última
+imagen desplegada.
+
+## Rollback
+
+`scripts/rollback.sh` redespliega una imagen que ya existe (no construye):
+
+```bash
+PROJECT_ID=<proyecto-de-qa>   ./scripts/rollback.sh qa                 # imágenes y revisiones
+PROJECT_ID=<proyecto-de-qa>   ./scripts/rollback.sh qa qa-v0.1.0
+PROJECT_ID=<proyecto-de-prod> ./scripts/rollback.sh prod prod-v0.1.0   # pide confirmación
+```
+
+## Migrar desde `infra=gcloud`
+
+docs/19 de dev-plantillas, "Migrar un micro de gcloud a gcp-infra".
+{% else %}# CI/CD setup — {{ repo_name }}
 
 Guía de setup **de una sola vez** para que la pipeline
 ({% if ci_provider == 'gitlab' %}`.gitlab-ci.yml`{% else %}`.github/workflows/ci.yml` + `deploy.yml`{% endif %})
@@ -311,3 +470,4 @@ make workspace-off   # vuelve al módulo publicado
 Al publicar una versión nueva de los protos: `make workspace-off`, subir el
 `require` (`go get {{ protos_module }}@<versión>`) y `go mod tidy`.
 {%- endif %}
+{% endif %}
