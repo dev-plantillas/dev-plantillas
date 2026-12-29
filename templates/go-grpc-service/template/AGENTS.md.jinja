@@ -102,7 +102,7 @@ grpcurl -plaintext localhost:{{ grpc_port }} list   # con reflection (no prod)
 Configuración 12-factor: todo sale de variables de entorno (`app/infra/config`)
 y son **las mismas** en todos los destinos (`APP_ENV`, `SERVICE_ENV`, `DEBUG`,
 `LOG_LEVEL`, `GRPC_PORT`, `DATABASE_URL`, `OTEL_*`). Una variable nueva se
-agrega en `.env.example`, `docker-compose.yml`{% if is_cr %} y `cloudrun.{qa,prod}.yaml`{% elif is_cy %} y `docker-compose.coolify.yml` (+ panel de Coolify){% endif %}.
+agrega en `.env.example`, `docker-compose.yml`{% if is_crg %} y `cloudrun.{qa,prod}.yaml`{% elif is_crt %} y en el bloque del micro en `gcp-infra` (`env`){% elif is_cy %} y `docker-compose.coolify.yml` (+ panel de Coolify){% endif %}.
 {% if is_cr %}
 Por tag de git vía {% if ci_gl %}GitLab CI (`.gitlab-ci.yml`){% else %}GitHub Actions (`.github/workflows/`){% endif %}
 + Cloud Build + Cloud Run, auth keyless (WIF):
@@ -116,9 +116,15 @@ git tag prod-v0.1.0 && git push origin prod-v0.1.0   # prod, automático salvo m
   SQL (`scripts/apply_migration.sh prod <migración> --apply`) y lanzar el override.
 - Rollback: `scripts/rollback.sh <qa|prod> [tag]` (no construye; redespliega).
 - Setup de una vez (WIF, SA, tags protegidos, variables): `docs/ci-cd-setup.md`.
+{%- if is_crt %}
+- El esqueleto en GCP (cuentas, IAM, quién puede llamar, variables, secretos,
+  escalado) es del repo `gcp-infra` (docs/19 de dev-plantillas): un cambio ahí
+  es un PR/MR en `gcp-infra` con el bloque de `docs/ci-cd-setup.md`. Al crear
+  el micro, la sesión abre también ese PR/MR. Aquí el CI solo despliega la imagen.
+{%- endif %}
 - `.gcloudignore` es crítico: sin él Cloud Build hereda `.gitignore` y pierde `vendor/`.
 - Los comandos que piden credenciales o confirmación (`gcloud auth login`,
-  `setup_cloud_run_secrets.sh`, `apply_migration.sh prod --apply`) los corre una persona.
+  {% if is_crg %}`setup_cloud_run_secrets.sh`{% else %}`gcloud secrets versions add`{% endif %}, `apply_migration.sh prod --apply`) los corre una persona.
 {% elif is_cy %}
 Por tag de git vía {% if ci_gl %}GitLab CI (`.gitlab-ci.yml`) → GitLab Container Registry{% else %}GitHub Actions (`.github/workflows/`) → GHCR{% endif %}
 → API de Coolify v4, que redespliega `docker-compose.coolify.yml` en el VPS:

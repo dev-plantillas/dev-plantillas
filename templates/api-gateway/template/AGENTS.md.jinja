@@ -35,7 +35,7 @@ Detalle: `docs/rutas.md`; auth: `docs/auth.md`.
    (genera `*.pb.gw.go` y el OpenAPI); MR y release.
 2. Acá: `go get <protos>@<versión>`; si el servicio es nuevo, entrada en
    `app/upstream/registry.go` + `UPSTREAM_<NAME>_ADDR` en `.env.example`,
-   `docker-compose.yml`{% if is_cr %} y `cloudrun.*.yaml`{% elif is_cy %} y `docker-compose.coolify.yml`{% endif %}.
+   `docker-compose.yml`{% if is_crg %} y `cloudrun.*.yaml`{% elif is_crt %} y el bloque del gateway en el repo `gcp-infra` (`docs/ci-cd-setup.md`){% elif is_cy %} y `docker-compose.coolify.yml`{% endif %}.
 3. **routes.yaml**: `<paquete>.<Servicio>/<Método>` con `public: true`,
    `roles: [...]` o `deny: true` (+ `rate_limit` estricto en login, registro,
    recuperar clave, búsquedas).
