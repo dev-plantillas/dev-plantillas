@@ -1,6 +1,6 @@
 ---
 name: revisar-ux
-description: Revisa la UI cambiada antes del MR/PR — capturas con Playwright a 375, 768 y 1440 px, axe (WCAG 2.1 AA), áreas táctiles, desborde, los 5 estados, heurísticas de Nielsen, un tablero de comparación contra las 3 referencias del diseño y, si gemini está disponible, una crítica independiente — y deja capturas, calificaciones y hallazgos en el PR/MR. Usar al terminar una pantalla o cambio visual, antes de abrir el MR/PR, o cuando el usuario pide "revisá la UX", "¿se ve bien en celular?".
+description: Revisa cualquier pieza visual antes del MR/PR o de entregarla — pantalla, sección de un sitio, landing, campaña, post, historia o carrusel de redes, volante o cartel. Capturas con Playwright a 375, 768 y 1440 px, axe (WCAG 2.1 AA), áreas táctiles, desborde, los 5 estados, heurísticas de Nielsen, tablero de comparación contra las 3 referencias del diseño y, si gemini está disponible, una crítica independiente; en redes e impresos, tamaño, zona segura y legibilidad. Deja calificaciones y hallazgos en el PR/MR o en la respuesta. Usar al terminar una pantalla, sección o cambio visual, antes de abrir el MR/PR, antes de entregar una campaña, un post o un volante (también en borrador), o cuando el usuario pide "revisá la UX", "¿se ve bien en celular?", "¿cómo quedó el post?".
 ---
 
 # /revisar-ux
@@ -20,10 +20,46 @@ capturas van al PR y, si aplica, a Gemini.
 ## 1. Qué revisar
 
 - Las pantallas que cambió el issue (rutas del diff) y su diseño aprobado
-  (`version_aprobada` de `docs/contenido/disenos/<slug>/`), si hay.
+  (`version_aprobada` de `docs/contenido/disenos/<slug>/`), si hay. Un borrador
+  se compara con el nivel y las referencias que propuso `/ux`.
 - Levanta el front si no está arriba (`npm start`, `npm run dev`, `npm run
   preview`) y arma la lista de URLs. Incluye, si se pueden forzar con una ruta o
   un parámetro del mock, las URLs de los estados vacío, error y parcial.
+
+## 1b. Si no es una pantalla: post, historia, carrusel, volante o cartel
+
+Se revisa la pieza exportada (PNG; un PDF se pasa antes a PNG), contra su ficha
+y la tabla de tamaños de `docs/patrones/redes/` de dev-plantillas:
+
+1. **Envuélvela en una página**, una por pieza, fuera del repo, para usar los
+   mismos scripts:
+
+   ```html
+   <!doctype html><html lang="es"><meta charset="utf-8"><title>post-1</title>
+   <meta name="viewport" content="width=device-width">
+   <body style="margin:0"><main><h1 style="position:absolute;opacity:0">post-1</h1>
+   <img src="post-1.png" alt="post-1" style="display:block;margin:auto;max-width:100%;max-height:100vh"></main>
+   ```
+
+   Pásale a `capturas.sh` (§2) la URL `file:///…/post-1.html`: la captura de 375
+   px muestra cómo se ve en un celular. El tablero (§4b) y Gemini (§5)
+   funcionan igual con esa salida.
+2. **axe no ve el texto dentro de una imagen**: un PASS ahí no dice nada del
+   contraste. Mídelo con los colores de texto y fondo de la pieza; si se armó en
+   HTML, corre además `capturas.sh` sobre ese HTML con `--anchos <ancho de la
+   pieza>`. Sobre una foto, el texto necesita velo o zona lisa.
+3. **Mira y anota**: tamaño y proporción correctos, nada importante fuera de la
+   zona segura, texto legible a 375 px, un solo llamado a la acción, y precio,
+   fecha, teléfono y vigencia iguales a los que dio el cliente. En un impreso,
+   también rebase, margen de seguridad, CMYK y 300 dpi.
+4. **No aplican** áreas táctiles, los 5 estados ni foco y teclado: «n/a». De
+   Nielsen (§4), sólo 2, 4, 6 y 8. Las imágenes (§3, punto 7) y el tablero
+   (§4b) sí.
+5. Muchas referencias de redes piden iniciar sesión y su captura sale con ese
+   aviso: míralas en el navegador antes de calificarlas, o déjalas sin calificar
+   y dilo.
+6. Sin PR/MR, el reporte (§6) va en la respuesta. Si es un **borrador**, dilo
+   arriba: revisado no quiere decir aprobado.
 
 ## 2. Capturas, axe, áreas táctiles y desborde
 
@@ -122,8 +158,8 @@ bash "<directorio de esta skill>/scripts/tablero.sh" --salida <dir>/tablero \
   escribe `tablero.html` (todo junto), `tablero-375.png` y `tablero-1440.png`
   (nuestra a la izquierda, con borde azul, y las referencias al lado) y
   `tablero.md`. Sin diseño con referencias, `--ref "Nombre|https://..."`
-  (repetible); sin ninguna referencia sale con 2: el diseño no está listo
-  (`/ux` §1b).
+  (repetible; así se pasan las propuestas de un borrador, `/ux` §1d); sin
+  ninguna referencia sale con 2: el diseño no está listo (`/ux` §1b).
 - **Mira `tablero-375.png` y `tablero-1440.png`** con Read y califica de 1 a 5
   nuestra pantalla y cada referencia en cuatro criterios:
 

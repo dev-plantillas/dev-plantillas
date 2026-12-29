@@ -51,11 +51,16 @@ con `docs/workspace/bootstrap` (ver `docs/workspace/README.md`).
    issue nombra en `disenos`; borradores, otras versiones y descartados no son
    referencia. Sin diseño aprobado, la sesión se para y avisa. Aprobar es de una
    persona, en un MR propio en `docs`; ningún agente aprueba diseños.
+7. **Toda pieza visual pasa por `/ux` antes y `/revisar-ux` después** (plugin
+   `dev-agentes`): pantallas, secciones, campañas, posts, historias y volantes,
+   también las que prepara la sesión `coord`. Si se pide explorar sin diseño
+   aprobado, el resultado es un borrador.
 
 ## Terminado significa
 
 - [ ] Tests en verde (`make test` / `npm run test:unit`) y build OK
 - [ ] `/code-review` sin hallazgos abiertos
+- [ ] Si hay cambio visual, `/revisar-ux` sin ❌ abiertos y con su sección en el MR
 - [ ] Migraciones revisadas: up y down, sin `DEFAULT` que cambie el significado de datos existentes
 - [ ] El issue dice qué se hizo y **cómo se probó** (archivo, test, comando)
 - [ ] MR abierto con el template completo

@@ -54,7 +54,9 @@ releases. No hay código de producto acá. Lo que cambia junto con el código
     issue en `disenos`. No se abren otras versiones, ni borradores, ni
     diseños en revisión o descartados como referencia. Si el issue necesita una
     pantalla sin diseño aprobado, se para y se avisa: no se inventa la
-    interfaz. Un agente nunca aprueba un diseño ni edita una versión aprobada.
+    interfaz. Si se pide explorar (una pantalla, una campaña, un post, un
+    volante), se usa `/ux` y queda como `borrador`, con nivel visual y 3
+    referencias propuestos. Un agente nunca aprueba un diseño ni edita una versión aprobada.
     Prototipos con datos ficticios y autocontenidos (sin scripts ni fuentes de
     terceros); nada de enlaces simbólicos en `contenido/`.
 {%- if cliente %}
@@ -113,8 +115,14 @@ Repos y orden · Notas · Verificación. El resto de los tipos y sus campos:
 
 | Skill | Qué hace acá |
 |---|---|
-| `/issue-nuevo` | `make nuevo TIPO=issue` y completa frontmatter y secciones con el usuario |
-| `/issue-start <n>` | Lee `issue.md` (+ `plan.md`) y crea los worktrees de `repos` en orden |
+{%- if cliente %}
+| `/factibilidad` | Llega un prototipo o requerimientos del cliente: clasifica cada función en `contenido/cliente/factibilidad.md` |
+{%- endif %}
+| `/ux` | Antes de cualquier pieza visual (pantalla, sección, campaña, post, historia, volante): nivel visual y 3 referencias; sin diseño aprobado, sólo un borrador |
+| `/revisar-ux` | Antes del MR/PR con cambio visual, o de entregar una pieza: capturas y tablero contra las referencias |
 | `/verificar` | Escribe la sección Verificación en `issue.md` |
-| `/cerrar-issue` | `estado: resuelto`, `resuelto: <fecha>`, abre los MR/PR |
-| `/adr-nuevo`, `/postmortem` | Crean el documento con `make nuevo` |
+| `/nueva-sesion`, `/esperando` | En herdr: abre la sesión de un issue y marca por qué una sesión queda quieta |
+
+Previstas, todavía no están en el plugin: `/issue-nuevo`, `/issue-start`,
+`/cerrar-issue`, `/adr-nuevo` y `/postmortem`. Mientras tanto, los documentos se
+crean con `make nuevo`, y los worktrees y el cierre del issue se hacen a mano.

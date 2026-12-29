@@ -18,8 +18,8 @@ diseño (borrador → aprobado, docs/06)  →  /ux  →  programar  →  /revisa
 | Tokens base y temas | Una sola escala de espacio, tipo, radio, sombra y color semántico; cada producto es un tema encima | §1 |
 | Reglas mínimas | Contraste, áreas táctiles, primero celular, 5 estados, textos | §2 a §4 |
 | Patrones y nivel visual | Catálogo de patrones con referencias reales; cada diseño declara su nivel visual y 3 referencias | `docs/18`, `docs/patrones/` |
-| `/ux` | Antes de programar una pantalla: nivel visual y referencias (si faltan, para), quién, qué tarea, 5 estados, qué tokens y componentes; con nivel cálido o expresivo, el brief para `frontend-design` | `plugins/dev-agentes/skills/ux`, §9 |
-| `/revisar-ux` | Antes del MR/PR: capturas a 375, 768 y 1440 px, axe, heurísticas de Nielsen, tablero de comparación contra las referencias (`docs/18` §4) y, si hay, crítica independiente de Gemini | `plugins/dev-agentes/skills/revisar-ux` |
+| `/ux` | Antes de cualquier pieza visual (pantalla, sección, campaña, post, historia, volante): nivel visual y referencias (si faltan, para; si se pide explorar, los propone y sigue como borrador, §7), quién, qué tarea, 5 estados, qué tokens y componentes; con nivel cálido o expresivo, el brief para `frontend-design` | `plugins/dev-agentes/skills/ux`, §9 |
+| `/revisar-ux` | Antes del MR/PR o de entregar la pieza: capturas a 375, 768 y 1440 px, axe, heurísticas de Nielsen, tablero de comparación contra las referencias (`docs/18` §4) y, si hay, crítica independiente de Gemini | `plugins/dev-agentes/skills/revisar-ux` |
 | CI | axe en los e2e de `angular-app`; Lighthouse de accesibilidad ≥ 95 en `astro-site` | §8 |
 
 ## 1. Tokens base: cada producto es un tema encima
@@ -182,6 +182,9 @@ responder `hola`.
 Gemini y Stitch sirven para explorar rápido (variantes, una primera propuesta
 desde un boceto), no para decidir:
 
+- `/ux` hace lo mismo sin herramientas externas: si no hay diseño aprobado y se
+  pide explorar, propone nivel visual y 3 referencias y entrega un borrador
+  (§1d de la skill). Vale también para campañas, redes y volantes.
 - Lo que generen entra como una versión nueva (`vN/`) de un diseño en
   `borrador` del repo `docs` (`make nuevo TIPO=diseno …`), con el HTML exportado
   y una captura PNG, y en **Versiones** del `diseno.md` se anota que salió de

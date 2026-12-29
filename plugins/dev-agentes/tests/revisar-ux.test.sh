@@ -130,6 +130,14 @@ check "docs/16: herdr server stop"                 "grep -q 'herdr server stop' 
 # Catálogo de patrones (docs/18): /ux exige nivel y referencias; el tablero no publica capturas de terceros.
 SU="$AQUI/../skills/ux/SKILL.md"; D18="$AQUI/../../../docs/18-patrones-de-diseno.md"
 check "skill ux: para sin nivel visual ni 3 referencias" "grep -q 'Si falta el nivel o hay menos de 3 referencias: \*\*para y avisa' '$SU'"
+# Piezas que no son pantallas y borradores (#69).
+for s in "$SU" "$SK"; do
+  d="$(grep -m1 '^description:' "$s")"; d="${d#description: }"; n="$(basename "$(dirname "$s")")"
+  check "skill $n: la descripción cubre secciones, campañas, redes y volantes" 'grep -q "sección" <<<"$d" && grep -q "campaña" <<<"$d" && grep -q "post" <<<"$d" && grep -q "historia" <<<"$d" && grep -q "volante" <<<"$d"'
+  check "skill $n: descripción de 1024 caracteres o menos" '[ "$(printf %s "$d" | node -e "let s=\"\";process.stdin.on(\"data\",c=>s+=c).on(\"end\",()=>console.log([...s].length))")" -le 1024 ]'
+done
+check "skill ux: explorar sin diseño aprobado → borrador" "grep -q '^## 1d. Borrador' '$SU' && grep -q 'Un borrador no se programa, no se publica y no lo apruebas tú' '$SU'"
+check "base común: CLAUDE.md nombra las skills por fase" 'for k in factibilidad ux frontend-design verificar revisar-ux nueva-sesion esperando; do grep -q "$k" "$AQUI/../../../templates/_base/CLAUDE.md" || { false; break; }; done'
 check "skill revisar-ux: tablero con calificaciones" "grep -q 'tablero.sh' '$SK' && grep -q -- '--calificaciones' '$SK'"
 check "skill revisar-ux: capturas de terceros internas" "grep -q 'no se mandan a Gemini' '$SK'"
 check "docs/18: existe y define los tres niveles"  "[ -f '$D18' ] && grep -q 'sobrio' '$D18' && grep -q 'calido' '$D18' && grep -q 'expresivo' '$D18'"

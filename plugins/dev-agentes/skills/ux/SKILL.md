@@ -1,14 +1,43 @@
 ---
 name: ux
-description: Prepara una pantalla antes de programarla — quién la usa, qué tarea resuelve, los 5 estados (vacío, cargando, error, éxito, parcial), textos, qué toma de sus 3 referencias y qué tokens y componentes del design system usa — a partir del diseño aprobado con nivel visual y referencias. Usar antes de crear o cambiar una pantalla, vista, formulario o flujo de UI (web o Android), o cuando el usuario pide "pensá la UX", "¿cómo debería verse?".
+description: Prepara cualquier pieza visual antes de hacerla — pantalla, sección de un sitio, landing, campaña, post, historia o carrusel de redes, volante o cartel. Fija nivel visual y 3 referencias reales, quién la ve y qué tiene que lograr, textos, los 5 estados si es una pantalla, y qué tokens y componentes del design system usa. Parte del diseño aprobado; si no hay y se pide explorar, sigue como borrador con nivel y referencias propuestos. Usar antes de crear o cambiar una pantalla, vista, formulario o flujo de UI (web o Android), antes de diseñar una campaña o una pieza de redes o impresa, también en un borrador rápido, o cuando el usuario pide "pensá la UX", "¿cómo debería verse?", "hacé un post para…", "una campaña de…", "un volante".
 ---
 
 # /ux
 
-Antes de escribir el primer componente de una pantalla, deja por escrito qué
-tiene que resolver y cómo, **sin inventar nada visual**. Las reglas están en
+Antes de escribir el primer componente de una pantalla, o de armar un post, una
+campaña o un volante, deja por escrito qué tiene que resolver y cómo, **sin inventar nada visual**. Las reglas están en
 `docs/16-diseno-y-ux.md` de dev-plantillas; el flujo de diseños, en `docs/06` ›
 Diseño.
+
+## 0. Qué pieza es y en qué modo
+
+| Modo | Cuándo | Sin diseño aprobado, o sin nivel y referencias |
+|---|---|---|
+| **Implementar** | Se va a programar una pantalla o sección, o a producir la versión final de una pieza | Para y avisa (§1 y §1b) |
+| **Borrador** | Se pide explorar, proponer o probar («hacé un post para…», «¿cómo se vería…?», una campaña nueva) | Sigue, con nivel y referencias propuestos por ti (§1d) |
+
+Si no queda claro, es un borrador: no compromete nada. Un issue que pide
+programar una pantalla sin diseño aprobado **no** se convierte en borrador para
+esquivar la regla: para y avisa.
+
+**Piezas que no son pantallas** (post, historia, carrusel, reel, portada,
+volante, cartel): las fichas están en `docs/patrones/redes/`, y sus tamaños,
+zonas seguras y reglas en el `README.md` de esa carpeta. Cambia esto:
+
+- §3 (los 5 estados) es «n/a»; en su lugar, anota el tamaño de trabajo, la zona
+  segura y dónde se publica o se imprime.
+- §4: los colores y fuentes salen del tema del producto (kit de marca); no hay
+  componentes `vrb-*`.
+- §5: valen contraste AA y textos claros con un solo llamado a la acción.
+  Precio, fecha, teléfono y vigencia son los que dio el cliente; el que falte
+  queda como pendiente, no se inventa.
+- Sin foto real del producto se deja un espacio marcado, nunca una imagen
+  generada presentada como real (`docs/16` §10). Nada se publica desde una
+  sesión.
+
+Una **campaña** es un solo diseño con varias piezas: nivel, referencias y
+mensaje se definen una vez y cada pieza anota su tamaño y su ficha.
 
 ## 1. Diseño aprobado (si no hay, se para)
 
@@ -20,8 +49,8 @@ Diseño.
   ni diseños descartados.
 - Si no hay diseño aprobado para una pantalla nueva o un cambio visual: **para y
   avisa** («el issue no tiene diseño aprobado para X»). No propongas uno propio
-  como si fuera el bueno; si el usuario quiere explorar, eso es un borrador
-  (`docs/16` §7) que alguien aprueba después.
+  como si fuera el bueno. Si el usuario pide explorar, sigue como borrador
+  (§1d), que alguien aprueba después.
 - Cambios sin efecto visual (un texto de error, un estado de carga que falta)
   no necesitan diseño nuevo, pero sí los pasos 2 a 5.
 
@@ -41,7 +70,8 @@ qué se compara (`docs/18-patrones-de-diseno.md` de dev-plantillas).
   `docs/patrones/` de dev-plantillas que correspondan a la pantalla (hero,
   catálogo, ficha, carrito, formularios…), pero **no las escribes tú**: el
   `diseno.md` es de quien aprueba diseños (la sesión de un issue no puede
-  tocar `disenos/`). Sigue cuando estén en el repo de docs.
+  tocar `disenos/`). Sigue cuando estén en el repo de docs. En modo borrador
+  no se para: se proponen y se sigue (§1d).
 - Con las referencias, anota de cada una **qué se toma** para esta pantalla
   (jerarquía, uso del color de marca, fotografía, tipografía, composición) y
   **cómo se arma con los tokens** del paso 4: lo que una referencia hace con un
@@ -78,6 +108,27 @@ foco visible, los 5 estados de la tabla y textos en español claro con verbo.
   extra.
 - Lo que la skill proponga fuera del tema (un color, una fuente, un radio) se
   corrige antes del PR; `/revisar-ux` lo marca como hallazgo.
+
+## 1d. Borrador: explorar sin diseño aprobado
+
+Explorar no exige un diseño aprobado, pero sí dirección: sin nivel ni
+referencias, el borrador sale genérico y hay que rehacerlo.
+
+1. **Propón el nivel visual** con una línea de por qué. Si el producto ya tiene
+   diseños aprobados, usa el mismo: una marca cálida en el sitio no es sobria en
+   Instagram (`docs/18` §2b).
+2. **Propón 3 referencias** de las fichas de `docs/patrones/` (o `redes/`) que
+   correspondan a la pieza, con qué se toma de cada una y qué antipatrón de la
+   ficha hay que evitar. Si no tienes acceso al catálogo, dilo; no inventes
+   referencias ni enlaces.
+3. **Sigue con los pasos 1c a 6** sin esperar respuesta. Marca nivel y
+   referencias como «propuestos» y el resultado como **BORRADOR**.
+4. **Dónde queda** (`docs/16` §7): si la sesión puede escribir en `disenos/` del
+   repo de docs (plan o coordinación), `make nuevo TIPO=diseno` y la pieza en
+   `v1/`, con `estado: borrador`. Si es la sesión de un issue, o no hay repo de
+   docs, fuera del código del producto y con la ruta en la respuesta.
+5. **Un borrador no se programa, no se publica y no lo apruebas tú.** Termina
+   diciendo qué falta para aprobarlo y quién lo aprueba.
 
 ## 2. Quién y para qué
 
@@ -128,8 +179,9 @@ errores que dicen qué hacer. Para Android en auto, también §5.
 ## 6. Resultado
 
 Un bloque corto en el plan del issue (`plan.md` o la respuesta, si no hay
-issue), con: diseño y versión, nivel visual, las 3 referencias con qué se toma
+issue), con: diseño y versión (o **BORRADOR**, con nivel y referencias
+«propuestos»), nivel visual, las 3 referencias con qué se toma
 de cada una, el brief para `frontend-design` si el nivel es cálido o
-expresivo (§1c), quién/tarea, tabla de 5 estados, componentes y tokens, y lo que
+expresivo (§1c), quién/tarea, tabla de 5 estados (o tamaño y zona segura, si no es una pantalla), componentes y tokens, y lo que
 falta definir. Termina con: «Al terminar, `/revisar-ux` (con el tablero de
 comparación contra estas referencias)».

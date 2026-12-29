@@ -27,7 +27,7 @@ rutina mensual (§6): referencias vigentes, patrones nuevos, cambios de las guí
 | Fuentes de consulta | Dónde buscar referencias por tipo (web, apps, estilo, redes) y dónde pedir crítica | §2a |
 | Nivel visual | Sobrio, cálido o expresivo: qué hace cada uno con los tokens | §1 |
 | `nivel_visual` y `## Referencias` en `diseno.md` | Lo declara quien aprueba el diseño; `make validar` avisa si falta | §3, plantilla `docs` |
-| `/ux` | Para si el diseño no tiene nivel o le faltan referencias; anota qué se toma de cada una | `plugins/dev-agentes/skills/ux` §1b |
+| `/ux` | Para si el diseño no tiene nivel o le faltan referencias (en un borrador los propone, §3); anota qué se toma de cada una | `plugins/dev-agentes/skills/ux` §1b |
 | `/revisar-ux` | Tablero: nuestras capturas de 375 y 1440 px al lado de las referencias, con calificaciones | `plugins/dev-agentes/skills/revisar-ux` §4b |
 | `frontend-design` en `/ux` | Con nivel cálido o expresivo, `/ux` la recomienda con un brief cerrado | `docs/16` §9 |
 | Rutina mensual | Propuesta documentada; la crea Victor | §6 |
@@ -201,7 +201,9 @@ nivel_visual: calido     # sobrio | calido | expresivo
   de 3 referencias. Un nivel que no sea uno de los tres sí es error.
 - **`/ux` no avanza sin ellos** (§1b de la skill): para, avisa y puede proponer
   candidatos del catálogo, pero no los escribe; la sesión de un issue no toca
-  `disenos/`.
+  `disenos/`. **Excepción: un borrador** (se pide explorar una pantalla, una
+  campaña o una pieza de redes sin diseño aprobado): `/ux` propone nivel y
+  referencias y sigue (§1d de la skill); se aprueban junto con el diseño.
 - El nivel aparece en la página del diseño y en `_generado/disenos.md`.
 
 ## 4. Tablero de comparación
