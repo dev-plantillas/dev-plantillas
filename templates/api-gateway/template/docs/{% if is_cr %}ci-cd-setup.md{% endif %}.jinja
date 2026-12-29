@@ -1,4 +1,157 @@
-# CI/CD y Cloud Run — {{ repo_name }}
+{% if is_crt %}{%- set mod = repo_name | replace('-', '_') -%}
+{%- set repo_ruta = module_path.split('/', 1)[1] -%}
+# CI/CD y Cloud Run — {{ repo_name }} (gcp-infra)
+
+El esqueleto del gateway en GCP lo administra el repo de infraestructura
+`gcp-infra` (plantilla `gcp-infra`, docs/19 de dev-plantillas) con el módulo
+`micro-cloud-run`. Cuentas de servicio, IAM, secretos (referencias), red,
+escalado y variables de entorno viven ahí, en un bloque por ambiente. Este repo
+solo construye la imagen con Cloud Build y la despliega con
+`gcloud run deploy --image`, sin llaves JSON (Workload Identity Federation).
+
+```
+Internet ─▶ {{ repo_name }} (público) ──VPC + ID token──▶ items-service (interno)
+```
+
+El gateway es el único servicio con `publico = true`: ingress abierto y sin
+chequeo de IAM al invocarlo (la autenticación la hace él). Llega a los servicios
+internos por la VPC (`contexto.red`) con un ID token de `{{ repo_name }}-sa`, que
+cada servicio acepta porque lo tiene en su `pueden_llamarme`.
+
+Cada ambiente es otro proyecto de GCP: el servicio se llama `{{ repo_name }}` en
+todos y el proyecto sale de la variable `GCP_PROJECT` del ambiente.
+
+---
+
+## 1. Agrega este bloque al repo `gcp-infra`
+
+En `ambientes/qa/micros.tf` y `ambientes/prod/micros.tf`, con los valores de
+cada ambiente. Abre el PR/MR en `gcp-infra`: el CI muestra el plan, el chequeo
+de permisos y el mapa de quién llama a quién; una persona aprueba el apply.
+
+```hcl
+module "{{ mod }}" {
+  source   = "../../modulos/micro-cloud-run"
+  contexto = local.contexto
+
+  nombre      = "{{ repo_name }}"
+  repositorio = "{{ repo_ruta }}"
+  publico     = true
+  puerto      = {{ http_port }}
+{%- if a_key %}
+
+  secretos     = ["{{ repo_name }}-api-keys"]
+  env_secretos = { API_KEYS = "{{ repo_name }}-api-keys" }
+{%- endif %}
+
+  env = {
+    APP_ENV              = "production"
+    SERVICE_ENV          = "qa" # prod en ambientes/prod
+    LOG_LEVEL            = "info"
+    HTTP_PORT            = "{{ http_port }}"
+    TRUSTED_PROXY_HOPS   = "1"
+    OPENAPI_ENABLED      = "true" # false en prod si la API no es pública
+    CORS_ALLOWED_ORIGINS = "https://qa.app.ejemplo.com"
+{%- if a_fb %}
+    FIREBASE_PROJECT_ID  = "{{ firebase_project }}"
+{%- elif a_oidc %}
+    OIDC_ISSUER          = "{{ oidc_issuer }}"
+    OIDC_AUDIENCE        = "{{ oidc_audience }}"
+{%- endif %}
+    # Un upstream por servicio: URL de Cloud Run sin https + :443
+    # (module.<servicio>.url en el mismo ambiente).
+    UPSTREAM_ITEMS_ADDR  = "items-service-REEMPLAZAR.a.run.app:443"
+    UPSTREAM_TLS         = "true"
+    UPSTREAM_AUTH        = "google-idtoken"
+  }
+
+  memoria  = "256Mi"
+  escalado = { min = 0, max = 10 }
+
+  # Después del primer deploy (la imagen de relleno no responde /healthz):
+  # sonda = { tipo = "http", ruta = "/healthz" }
+}
+
+output "{{ mod }}" {
+  description = "Variables del CI de {{ repo_name }} en este ambiente."
+  value       = module.{{ mod }}.variables_ci
+}
+```
+
+Y en el bloque de cada servicio que el gateway llama:
+
+```hcl
+  pueden_llamarme = ["{{ repo_name }}"]
+```
+{%- if a_key %}
+
+## 2. API keys (una persona, una vez por ambiente)
+
+El módulo crea el secreto `{{ repo_name }}-api-keys` vacío y da lectura a
+`{{ repo_name }}-sa`. Los hashes se cargan aparte, nunca en Terraform ni en el repo
+(formato y comando para generarlos: `docs/auth.md`):
+
+```bash
+gcloud secrets versions add {{ repo_name }}-api-keys --data-file=api-keys.txt --project <proyecto-del-ambiente>
+shred -u api-keys.txt
+```
+{%- endif %}
+
+## {{ '3' if a_key else '2' }}. Variables del CI, por ambiente
+
+Después del apply, `tofu output {{ mod }}` (o `terraform output`) en
+`ambientes/<ambiente>` da `GCP_PROJECT` y `GCP_DEPLOYER_SA`. El proveedor de
+WIF lo imprimió la preparación inicial del proyecto. No son secretos.
+{%- if ci_provider == 'gitlab' %}
+
+Settings > CI/CD > Variables, con *Environment scope* = `qa` o `prod`:
+
+| Variable | Valor |
+|---|---|
+| `GCP_PROJECT`     | proyecto del ambiente |
+| `GCP_DEPLOYER_SA` | `{{ repo_name }}-ci@<proyecto>.iam.gserviceaccount.com` |
+| `GCP_WIF_AUD`     | `https://iam.googleapis.com/projects/<número>/locations/global/workloadIdentityPools/ci-pool/providers/gitlab` |
+
+Settings > Repository > **Protected tags**: `prod-v*` solo Maintainers;
+`qa-v*` Developers + Maintainers.
+{%- else %}
+
+Settings > **Environments** > `qa` y `prod` > Environment variables:
+
+| Variable | Valor |
+|---|---|
+| `GCP_PROJECT`      | proyecto del ambiente |
+| `GCP_DEPLOYER_SA`  | `{{ repo_name }}-ci@<proyecto>.iam.gserviceaccount.com` |
+| `GCP_WIF_PROVIDER` | `projects/<número>/locations/global/workloadIdentityPools/ci-pool/providers/github` |
+
+Settings > Rules > **Rulesets**: un *tag ruleset* sobre `prod-v*`. En el
+environment `prod`: *Deployment branches and tags* = tags `prod-v*` y
+*Required reviewers*.
+{%- endif %}
+
+---
+
+## Qué corre la pipeline
+
+Tests, govulncheck y Trivy; en un tag `qa-v*`/`prod-v*`, auth WIF como
+`{{ repo_name }}-ci` → Cloud Build (corre como esa misma cuenta) →
+`gcloud run deploy --image`. Cambiar variables, escalado, secretos o upstreams
+es un PR/MR en `gcp-infra`. El apply crea una revisión nueva con la última
+imagen desplegada.
+
+## Rollback
+
+`scripts/rollback.sh` redespliega una imagen que ya existe (no construye):
+
+```bash
+PROJECT_ID=<proyecto-de-qa>   ./scripts/rollback.sh qa qa-v0.1.0
+PROJECT_ID=<proyecto-de-prod> ./scripts/rollback.sh prod prod-v0.1.0   # pide confirmación
+```
+
+## Migrar desde `infra=gcloud`
+
+docs/19 de dev-plantillas, "Migrar un micro de gcloud a gcp-infra".
+{% else %}# CI/CD y Cloud Run — {{ repo_name }}
 
 Setup **de una sola vez** para que la pipeline
 ({% if ci_gl %}`.gitlab-ci.yml`{% else %}`.github/workflows/ci.yml` + `deploy.yml`{% endif %})
@@ -156,3 +309,4 @@ Secret `PROTOS_TOKEN`: token de solo lectura al repo de protos.
 ./scripts/rollback.sh qa                 # imágenes y revisiones disponibles
 ./scripts/rollback.sh prod prod-v0.1.0   # redespliega una imagen existente (pide confirmación)
 ```
+{% endif %}

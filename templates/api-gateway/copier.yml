@@ -176,6 +176,19 @@ artifact_repo:
   default: "{{ repo_name }}"
   when: "{{ deploy_target == 'cloud-run' }}"
 
+infra:
+  type: str
+  help: >-
+    Quién administra el esqueleto del servicio en GCP (cuentas, IAM, red,
+    escalado, variables y secretos). gcloud: los scripts y cloudrun.<env>.yaml
+    de este repo. gcp-infra: el repo de infraestructura con Terraform (módulo
+    micro-cloud-run, docs/19 de dev-plantillas); el CI solo despliega la imagen
+  choices:
+    "gcloud (scripts y cloudrun.<env>.yaml en este repo)": gcloud
+    "gcp-infra (Terraform; el CI solo despliega la imagen)": gcp-infra
+  default: gcloud
+  when: "{{ deploy_target == 'cloud-run' }}"
+
 # rate_limit_store NO se pregunta en la fase 1: el único store es `memory`
 # (token bucket por instancia). La fase 3 agrega la pregunta con `redis`
 # (default memory, así `copier update` no cambia nada a quien no la elija).
@@ -198,6 +211,17 @@ image_repo_default:
 is_cr:
   type: bool
   default: "{{ deploy_target == 'cloud-run' }}"
+  when: false
+
+# Cloud Run con el esqueleto en este repo (gcloud) o en gcp-infra (Terraform).
+is_crg:
+  type: bool
+  default: "{{ deploy_target == 'cloud-run' and infra != 'gcp-infra' }}"
+  when: false
+
+is_crt:
+  type: bool
+  default: "{{ deploy_target == 'cloud-run' and infra == 'gcp-infra' }}"
   when: false
 
 is_cy:

@@ -1,0 +1,273 @@
+# Infraestructura con {{ herramienta_nombre }} {{ v_herramienta }} (docs/19 de dev-plantillas).
+#
+#   PR       calidad (fmt, validate, tflint, trivy, terraform test, pruebas del
+#            chequeo) + plan por ambiente, chequeo de permisos y mapa de
+#            llamadas, comentados en el PR.
+#   main     plan por ambiente -> apply del MISMO plan en el environment del
+#            ambiente, que exige la aprobación de una persona (Required
+#            reviewers; se aprueba desde la app de GitHub en el teléfono).
+#
+# Sin llaves JSON: Workload Identity Federation. infra-plan (lectura) para los
+# PR; infra-apply solo desde el environment protegido (preparacion/).
+name: infra
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HERRAMIENTA_VERSION: "{{ v_herramienta }}"
+  TFLINT_VERSION: "v{{ v_tflint }}"
+  TRIVY_IMAGE: "aquasec/trivy:{{ v_trivy }}"
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+{%- raw %}
+
+concurrency:
+  # Un plan/apply por rama a la vez; en main nunca se cancela un apply.
+  group: infra-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+{%- endraw %}
+{%- if tofu %}
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          tofu_wrapper: false
+{%- else %}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          terraform_wrapper: false
+{%- endif %}
+      - name: Formato
+        run: {{ bin }} fmt -check -recursive -diff
+      - name: Validar módulos y ambientes
+        run: |
+          for d in modulos/* ambientes/*; do
+            echo "::group::$d"
+            {{ bin }} -chdir="$d" init -backend=false -input=false >/dev/null
+            {{ bin }} -chdir="$d" validate
+            echo "::endgroup::"
+          done
+      - name: Pruebas de los módulos (proveedor simulado)
+        run: |
+          for d in modulos/*; do
+            [ -d "$d/tests" ] || continue
+            {{ bin }} -chdir="$d" test
+          done
+      - name: Pruebas del chequeo de permisos
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: {{ '${{ env.TFLINT_VERSION }}' }}
+      - name: tflint
+        env:
+          GITHUB_TOKEN: {{ '${{ github.token }}' }} # descarga del plugin sin límite de la API
+        run: |
+          tflint --init
+          tflint --recursive --format compact
+      - name: Escaneo de seguridad (trivy)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" \
+            config --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore .
+{%- raw %}
+
+  # Plan en cada PR. Los PR desde forks no reciben token de OIDC: no planean.
+  plan-pr:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: calidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        ambiente: [dev, qa, prod]
+    env:
+      AMB: ${{ matrix.ambiente }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+{%- endraw %}
+{%- if tofu %}
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          tofu_wrapper: false
+{%- else %}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          terraform_wrapper: false
+{%- endif %}
+{%- raw %}
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars[format('GCP_WIF_PROVIDER_{0}', matrix.ambiente == 'dev' && 'DEV' || matrix.ambiente == 'qa' && 'QA' || 'PROD')] }}
+          service_account: ${{ vars[format('GCP_PLAN_SA_{0}', matrix.ambiente == 'dev' && 'DEV' || matrix.ambiente == 'qa' && 'QA' || 'PROD')] }}
+{%- endraw %}
+      - name: Plan
+        id: plan
+        run: |
+          {{ bin }} -chdir="ambientes/$AMB" init -input=false
+          set +e
+          {{ bin }} -chdir="ambientes/$AMB" plan -input=false -lock-timeout=5m -no-color -detailed-exitcode -out=plan.tfplan > plan.txt 2>&1
+          codigo=$?
+          set -e
+          cat plan.txt
+          [ "$codigo" -eq 1 ] && exit 1
+          {{ bin }} -chdir="ambientes/$AMB" show -json plan.tfplan > plan.json
+      - name: Chequeo de permisos y mapa de llamadas
+        id: permisos
+        run: |
+          set +e
+          python3 scripts/permisos.py chequear plan.json > permisos.txt 2>&1
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+          set -e
+          cat permisos.txt
+          python3 scripts/permisos.py mapa plan.json > mapa.md
+      - name: Comentar en el PR
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const amb = process.env.AMB;
+            const marca = `<!-- infra-plan:${amb} -->`;
+            const recortar = (t, n) => t.length > n ? t.slice(0, n) + '\n… (recortado; el plan completo está en el log del job)' : t;
+            const permisosOk = '{{ "${{ steps.permisos.outputs.codigo }}" }}' === '0';
+            const cuerpo = [
+              marca,
+              `### Plan de \`${amb}\``,
+              '',
+              permisosOk ? '✅ Permisos dentro de las reglas.' : '❌ **Permisos fuera de las reglas** (el job falla):',
+              '```', recortar(fs.readFileSync('permisos.txt', 'utf8'), 5000), '```',
+              '',
+              '#### Quién llama a quién',
+              fs.readFileSync('mapa.md', 'utf8'),
+              '<details><summary>Plan</summary>',
+              '',
+              '```', recortar(fs.readFileSync('plan.txt', 'utf8'), 55000), '```',
+              '</details>',
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const previos = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const previo = previos.find(c => c.body && c.body.startsWith(marca));
+            if (previo) await github.rest.issues.updateComment({ owner, repo, comment_id: previo.id, body: cuerpo });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body: cuerpo });
+      - name: Resultado del chequeo
+        run: test "{{ '${{ steps.permisos.outputs.codigo }}' }}" = 0
+
+  # main: plan con la cuenta de lectura y el plan como artifact; el apply lo
+  # aplica tal cual, después de la aprobación.
+  plan-main:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: calidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      matrix:
+        ambiente: [dev, qa, prod]
+    env:
+      AMB: {{ '${{ matrix.ambiente }}' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+{%- if tofu %}
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          tofu_wrapper: false
+{%- else %}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          terraform_wrapper: false
+{%- endif %}
+{%- raw %}
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars[format('GCP_WIF_PROVIDER_{0}', matrix.ambiente == 'dev' && 'DEV' || matrix.ambiente == 'qa' && 'QA' || 'PROD')] }}
+          service_account: ${{ vars[format('GCP_PLAN_SA_{0}', matrix.ambiente == 'dev' && 'DEV' || matrix.ambiente == 'qa' && 'QA' || 'PROD')] }}
+{%- endraw %}
+      - name: Plan
+        run: |
+          set -o pipefail
+          {{ bin }} -chdir="ambientes/$AMB" init -input=false
+          {{ bin }} -chdir="ambientes/$AMB" plan -input=false -lock-timeout=5m -no-color -out=plan.tfplan | tee plan.txt
+          {{ bin }} -chdir="ambientes/$AMB" show -json plan.tfplan > plan.json
+          python3 scripts/permisos.py chequear plan.json
+          {
+            echo "### Plan de \`$AMB\`"
+            python3 scripts/permisos.py mapa plan.json
+            echo '```'; tail -c 60000 plan.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: plan-{{ '${{ matrix.ambiente }}' }}
+          path: ambientes/{{ '${{ matrix.ambiente }}' }}/plan.tfplan
+          retention-days: 3
+
+  # Un ambiente a la vez (dev, qa, prod). Cada uno espera la aprobación de una
+  # persona en su environment: lo que aprueba es el plan del job anterior
+  # (resumen del run).
+  apply:
+    needs: plan-main
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        ambiente: [dev, qa, prod]
+    environment: {{ '${{ matrix.ambiente }}' }}
+    env:
+      AMB: {{ '${{ matrix.ambiente }}' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+{%- if tofu %}
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          tofu_wrapper: false
+{%- else %}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: {{ '${{ env.HERRAMIENTA_VERSION }}' }}
+          terraform_wrapper: false
+{%- endif %}
+{%- raw %}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: plan-${{ matrix.ambiente }}
+          path: ambientes/${{ matrix.ambiente }}
+      # Variables del environment (Settings > Environments > <ambiente>).
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars[format('GCP_WIF_PROVIDER_{0}', matrix.ambiente == 'dev' && 'DEV' || matrix.ambiente == 'qa' && 'QA' || 'PROD')] }}
+          service_account: ${{ vars[format('GCP_APPLY_SA_{0}', matrix.ambiente == 'dev' && 'DEV' || matrix.ambiente == 'qa' && 'QA' || 'PROD')] }}
+{%- endraw %}
+      - name: Apply del plan aprobado
+        run: |
+          {{ bin }} -chdir="ambientes/$AMB" init -input=false
+          {{ bin }} -chdir="ambientes/$AMB" apply -input=false -lock-timeout=5m plan.tfplan

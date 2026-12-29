@@ -217,6 +217,13 @@ test:
     - export IMAGE_TAG="$CI_COMMIT_TAG"
     - export REMOTE_IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT}/${REPO_NAME}/${IMAGE_NAME}:${IMAGE_TAG}"
     - echo "Cloud Build -> ${REMOTE_IMAGE}"
+{%- if is_crt %}
+    # Cloud Build corre como la cuenta de despliegue del micro (la crea gcp-infra).
+    - gcloud builds submit --config=cloudbuild.yaml --service-account="projects/${GCP_PROJECT}/serviceAccounts/${GCP_DEPLOYER_SA}" --substitutions="^;^_IMAGE=${REMOTE_IMAGE};_OTEL_RESOURCE_ATTRIBUTES=service.version=${IMAGE_TAG},deployment.environment=${CI_COMMIT_TAG%%-v*}" --project="$GCP_PROJECT" .
+    # --- 3. Deploy: solo la imagen. Cuentas, IAM, ingress, escalado, variables y
+    # secretos los administra gcp-infra (módulo micro-cloud-run). ---
+    - gcloud run deploy "$SERVICE_NAME" --image="$REMOTE_IMAGE" --region="$REGION" --project="$GCP_PROJECT" --quiet
+{%- else %}
     - gcloud builds submit --config=cloudbuild.yaml --substitutions=_IMAGE="$REMOTE_IMAGE" --project="$GCP_PROJECT" .
     # --- 3. Deploy a Cloud Run ---
     - export DEPLOY_TIME="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -230,6 +237,7 @@ test:
         "$CLOUDRUN_YAML" > /tmp/cloudrun.yaml
     - echo "Deploy ${SERVICE_NAME}:${IMAGE_TAG}"
     - gcloud run services replace /tmp/cloudrun.yaml --region="$REGION" --project="$GCP_PROJECT"
+{%- endif %}
     # --- 4. No tocamos IAM: el servicio es interno ---
     - |
       echo "Deploy completo:"; \
@@ -242,8 +250,10 @@ test:
 release:qa:
   extends: .release
   variables:
-    SERVICE_NAME: {{ repo_name }}-qa
+    SERVICE_NAME: {{ repo_name }}{{ '' if is_crt else '-qa' }}
+{%- if is_crg %}
     CLOUDRUN_YAML: cloudrun.qa.yaml
+{%- endif %}
   rules:
     - if: '$CI_COMMIT_TAG =~ /^qa-v/'
   environment:
@@ -355,7 +365,9 @@ release:prod:
   variables:
 {%- if is_cr %}
     SERVICE_NAME: {{ repo_name }}
+{%- if is_crg %}
     CLOUDRUN_YAML: cloudrun.prod.yaml
+{%- endif %}
 {%- else %}
     TARGET_ENV: prod
     COOLIFY_RESOURCE_UUID: $COOLIFY_RESOURCE_UUID_PROD
@@ -373,7 +385,9 @@ release:prod:override:
   variables:
 {%- if is_cr %}
     SERVICE_NAME: {{ repo_name }}
+{%- if is_crg %}
     CLOUDRUN_YAML: cloudrun.prod.yaml
+{%- endif %}
 {%- else %}
     TARGET_ENV: prod
     COOLIFY_RESOURCE_UUID: $COOLIFY_RESOURCE_UUID_PROD

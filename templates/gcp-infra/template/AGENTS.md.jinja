@@ -1,0 +1,64 @@
+# {{ repo_name }}: contexto para agentes
+
+## Qué es este repo
+
+La infraestructura de GCP del proyecto, en {{ herramienta_nombre }} (el código también sirve
+con {{ 'Terraform' if tofu else 'OpenTofu' }}). Un directorio por ambiente, cada uno con su
+proyecto de GCP y su estado en GCS:
+
+| Ambiente | Proyecto | Estado |
+|---|---|---|
+| `ambientes/dev`  | `{{ proyecto_dev }}`  | `gs://{{ proyecto_dev }}-tfstate/ambientes/dev` |
+| `ambientes/qa`   | `{{ proyecto_qa }}`   | `gs://{{ proyecto_qa }}-tfstate/ambientes/qa` |
+| `ambientes/prod` | `{{ proyecto_prod }}` | `gs://{{ proyecto_prod }}-tfstate/ambientes/prod` |
+
+Generado desde la plantilla Copier `gcp-infra` (`.copier-answers.yml`;
+actualizar con `copier update`). Guía: `docs/19-infraestructura-como-codigo.md`
+de dev-plantillas.
+
+## Reglas para agentes
+
+- **Nunca** `apply`, `destroy`, `import`, `state rm`, `state mv`,
+  `state push` ni `force-unlock`: están denegados en `.claude/settings.json`.
+  El `apply` lo hace el CI después de que una persona aprueba el plan.
+- **Nunca** uses credenciales reales de gcloud ni corras
+  `preparacion/preparar-proyecto.sh`: es la preparación inicial y la hace una
+  persona, una vez por ambiente.
+- Sí puedes: `fmt`, `validate`, `init -backend=false`, `test` de los módulos
+  (proveedor simulado) y `plan` contra dev si la persona te da credenciales de
+  lectura. `make verificar` corre lo mismo que el CI sin credenciales.
+- Nada de valores de secretos en el código: el módulo crea el secreto vacío y
+  da lectura; el valor se carga con `gcloud secrets versions add` (lo hace una
+  persona).
+- Un cambio = un PR/MR. Revisa el comentario del CI: plan por ambiente,
+  chequeo de permisos y mapa de quién llama a quién.
+
+## Estructura
+
+```
+ambientes/<dev|qa|prod>/   main.tf (provider, contexto), micros.tf (un bloque por micro),
+                           temas.tf (Pub/Sub), red.tf (VPC + Cloud NAT), backend.tf, terraform.tfvars
+modulos/micro-cloud-run/   el esqueleto de un micro (README.md) + tests/ con proveedor simulado
+scripts/permisos.py        chequeo de permisos y mapa de llamadas sobre el plan en JSON (+ pruebas)
+preparacion/               preparación inicial por proyecto (la corre una persona)
+```
+
+## Agregar un micro
+
+1. El repo del micro se genera (o se actualiza) con `infra=gcp-infra`. Su
+   `docs/ci-cd-setup.md` trae el bloque listo para pegar.
+2. Pega el bloque en `ambientes/<ambiente>/micros.tf` de cada ambiente donde
+   corre, con su `output` de `variables_ci`.
+3. Agrega a quién llama: el nombre del micro en `pueden_llamarme` del
+   servicio llamado. Nunca `allUsers` ni comodines; `publico = true` solo para
+   el gateway.
+4. PR/MR. Después del apply, los valores de `tofu output <micro>` van a las
+   variables del CI del micro (por ambiente).
+
+## Compatibilidad Terraform / OpenTofu
+
+Nada propio de una sola herramienta: sin bloque `cloud`, sin funciones de
+proveedor, sin variables efímeras ni `removed`/`import` en el código. Las
+versiones están fijas (`versions.tf` y el CI); el `.terraform.lock.hcl` de cada
+ambiente se commitea (es distinto en Terraform y en OpenTofu: genera el de la
+herramienta del CI).

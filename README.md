@@ -16,6 +16,7 @@ Estado y prioridades: [`ROADMAP.md`](ROADMAP.md).
 | `templates/angular-app/` | Plantilla Copier: app Angular standalone + signals + Firebase Hosting |
 | `templates/astro-site/` | Plantilla Copier: sitio público Astro 7 (SSG o híbrido) + islas de React con SEO técnico, JSON-LD tipado, sitemap/robots por ambiente y Lighthouse CI |
 | `templates/android-app/` | Plantilla Copier: app Android nativa (Kotlin + Compose + Material 3, Hilt, Room offline primero), cliente REST del gateway o gRPC, Firebase opcional, Google Play por CI |
+| `templates/gcp-infra/` | Plantilla Copier: repo de infraestructura de un proyecto de GCP con Terraform u OpenTofu (un ambiente por proyecto, estado en GCS, plan en cada PR/MR, apply aprobado por una persona, WIF sin llaves) y módulo `micro-cloud-run` con quién puede llamar a quién |
 | `templates/docs/` | Plantilla Copier: repo central de documentación (issues por carpeta, ADRs, runbooks, releases) con frontmatter validado, índices generados y MkDocs Material |
 | `plugins/dev-agentes/` | Plugin de Claude Code: skills, agentes y hooks del flujo de trabajo |
 | `.claude-plugin/` | Marketplace: permite instalar el plugin con `/plugin marketplace add dev-plantillas/dev-plantillas` |
@@ -39,6 +40,7 @@ Estado y prioridades: [`ROADMAP.md`](ROADMAP.md).
 | `docs/16-diseno-y-ux.md` | Diseño y UX: tokens base y temas, reglas mínimas (contraste AA, áreas táctiles, primero celular, 5 estados, textos), skills `/ux` y `/revisar-ux`, Gemini y Stitch sólo para borradores |
 | `docs/17-ciclo-de-un-proyecto.md` | Ciclo completo de un proyecto con cliente: descubrimiento, prototipo, factibilidad, requerimientos, desarrollo, aceptación, lanzamiento y entrega, cada fase con su puerta, y la matriz RF → issue → prueba |
 | `docs/18-patrones-de-diseno.md` | Catálogo vivo de patrones de diseño (`docs/patrones/`: 10 fichas de pantallas y 6 de contenido para redes y volantes, con referencias reales, antipatrones y cómo se arman con los tokens), fuentes de consulta por tipo, nivel visual (sobrio, cálido, expresivo) y 3 referencias por diseño, tablero de comparación de `/revisar-ux` y la rutina mensual propuesta |
+| `docs/19-infraestructura-como-codigo.md` | Infraestructura como código: repo `gcp-infra`, Terraform u OpenTofu, preparación inicial, CI con plan y apply aprobado, módulo `micro-cloud-run`, permisos entre micros, opción `infra` de los micros, migración y permisos de los agentes |
 | `docs/15-mcp.md` | MCP: servidores que consumen los agentes (`.mcp.json`, permisos, seguridad) y cómo un proyecto expone el suyo (opción `mcp: true` del gateway) |
 
 ## Requisitos

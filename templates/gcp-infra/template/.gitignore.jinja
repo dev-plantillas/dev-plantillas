@@ -1,0 +1,40 @@
+# >>> base común (se actualiza con copier update; lo propio va fuera del bloque)
+# Secretos: nunca al repo. Si uno se commiteó, se rota primero (SECURITY.md).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*-adminsdk-*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+# <<< base común
+
+# Terraform / OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.txt
+plan.json
+plan-resumen.json
+mapa.md
+permisos.txt
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Credenciales temporales del CI (WIF)
+.oidc-token
+.gcp-creds.json
+# Python
+__pycache__/

@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# =============================================================================
+# Preparación inicial de un proyecto de GCP para gcp-infra. Una vez por ambiente.
+# =============================================================================
+#
+# Es la ÚNICA vez que una persona usa sus credenciales de GCP: lo corre quien
+# administra el proyecto (Victor), no un agente ni el CI. Después, todo cambio
+# de infraestructura pasa por un PR/MR de este repo.
+#
+# Crea:
+#   - las APIs que usan los micros;
+#   - el bucket del estado (<proyecto>-tfstate: versionado, acceso uniforme,
+#     sin acceso público) y el de Cloud Build (<proyecto>_cloudbuild);
+#   - el pool de Workload Identity `{{ pool_wif }}` con un proveedor para GitHub y otro
+#     para GitLab. Los dos mapean el repo a attribute.repository y solo aceptan
+#     repos de la organización;
+#   - infra-plan: solo lectura. La usan los PR/MR de este repo para `plan`;
+#   - infra-apply: aplica. Solo la puede usar un job de este repo que corre en
+#     el environment protegido del ambiente, después de que una persona aprueba.
+#
+# Uso (bash, con gcloud logueado como administrador del proyecto):
+#   ./preparacion/preparar-proyecto.sh dev
+#   ./preparacion/preparar-proyecto.sh qa
+#   ./preparacion/preparar-proyecto.sh prod
+#
+# Es idempotente: lo que ya existe se deja como está.
+# =============================================================================
+
+AMBIENTE="${1:-}"
+case "$AMBIENTE" in
+  dev)  PROYECTO="${PROYECTO:-{{ proyecto_dev }}}" ;;
+  qa)   PROYECTO="${PROYECTO:-{{ proyecto_qa }}}" ;;
+  prod) PROYECTO="${PROYECTO:-{{ proyecto_prod }}}" ;;
+  *) echo "Uso: $0 <dev|qa|prod>" >&2; exit 1 ;;
+esac
+
+REGION="${REGION:-{{ gcp_region }}}"
+POOL="{{ pool_wif }}"
+REPO_INFRA="{{ repo_path }}"            # este repo
+ORG_GITHUB="${ORG_GITHUB:-{{ org }}}"    # dueño de los repos en GitHub
+GRUPO_GITLAB="${GRUPO_GITLAB:-{{ org }}}" # grupo raíz en GitLab
+GITLAB_URL="${GITLAB_URL:-https://gitlab.com}"
+BUCKET_ESTADO="${PROYECTO}-tfstate"
+BUCKET_BUILDS="${PROYECTO}_cloudbuild"
+SA_PLAN="infra-plan@${PROYECTO}.iam.gserviceaccount.com"
+SA_APPLY="infra-apply@${PROYECTO}.iam.gserviceaccount.com"
+
+echo "Preparando ${PROYECTO} (${AMBIENTE}) en ${REGION}."
+read -r -p "Escribe el ID del proyecto para confirmar: " CONFIRMA
+[ "$CONFIRMA" = "$PROYECTO" ] || { echo "Abortado."; exit 1; }
+
+NUMERO="$(gcloud projects describe "$PROYECTO" --format='value(projectNumber)')"
+POOL_COMPLETO="projects/${NUMERO}/locations/global/workloadIdentityPools/${POOL}"
+
+# --- 1. APIs -------------------------------------------------------------------
+gcloud services enable --project "$PROYECTO" \
+  run.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+  cloudresourcemanager.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
+  secretmanager.googleapis.com pubsub.googleapis.com sqladmin.googleapis.com \
+  compute.googleapis.com storage.googleapis.com logging.googleapis.com \
+  cloudtrace.googleapis.com monitoring.googleapis.com
+
+# --- 2. Buckets ----------------------------------------------------------------
+for B in "$BUCKET_ESTADO" "$BUCKET_BUILDS"; do
+  if ! gcloud storage buckets describe "gs://${B}" --project "$PROYECTO" >/dev/null 2>&1; then
+    gcloud storage buckets create "gs://${B}" --project "$PROYECTO" --location "$REGION" \
+      --uniform-bucket-level-access --public-access-prevention
+  fi
+done
+# El estado se versiona: un apply malo se recupera desde la versión anterior.
+gcloud storage buckets update "gs://${BUCKET_ESTADO}" --versioning
+# Las fuentes de Cloud Build no hace falta guardarlas.
+gcloud storage buckets update "gs://${BUCKET_BUILDS}" --lifecycle-file=<(cat <<'EOF'
+{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 7}}]}
+EOF
+)
+
+# --- 3. Workload Identity: pool y proveedores ----------------------------------
+gcloud iam workload-identity-pools describe "$POOL" --location=global --project "$PROYECTO" >/dev/null 2>&1 \
+  || gcloud iam workload-identity-pools create "$POOL" --location=global --project "$PROYECTO" \
+       --display-name="CI (GitHub y GitLab)"
+
+# attribute.repository: el repo (igual para los dos, así un solo principalSet
+#   sirve en el módulo micro-cloud-run).
+# attribute.repo_env: repo + environment. En GitLab solo cuenta un environment
+#   protegido. infra-apply se ata a <repo>:<ambiente>, así solo el job del
+#   environment protegido (aprobado por una persona) puede aplicar.
+MAPEO_GITHUB='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref,attribute.repo_env=assertion.repository + ":" + (has(assertion.environment) ? assertion.environment : "-")'
+MAPEO_GITLAB='google.subject=assertion.sub,attribute.repository=assertion.project_path,attribute.ref=assertion.ref,attribute.repo_env=assertion.project_path + ":" + (has(assertion.environment) && assertion.environment_protected == "true" ? assertion.environment : "-")'
+
+if ! gcloud iam workload-identity-pools providers describe github --location=global \
+       --workload-identity-pool="$POOL" --project "$PROYECTO" >/dev/null 2>&1; then
+  gcloud iam workload-identity-pools providers create-oidc github --location=global \
+    --workload-identity-pool="$POOL" --project "$PROYECTO" --display-name="GitHub" \
+    --issuer-uri="https://token.actions.githubusercontent.com" \
+    --attribute-mapping="$MAPEO_GITHUB" \
+    --attribute-condition="assertion.repository_owner == '${ORG_GITHUB}'"
+fi
+
+if ! gcloud iam workload-identity-pools providers describe gitlab --location=global \
+       --workload-identity-pool="$POOL" --project "$PROYECTO" >/dev/null 2>&1; then
+  gcloud iam workload-identity-pools providers create-oidc gitlab --location=global \
+    --workload-identity-pool="$POOL" --project "$PROYECTO" --display-name="GitLab" \
+    --issuer-uri="$GITLAB_URL" --allowed-audiences="https://iam.googleapis.com/${POOL_COMPLETO}/providers/gitlab" \
+    --attribute-mapping="$MAPEO_GITLAB" \
+    --attribute-condition="assertion.namespace_path == '${GRUPO_GITLAB}' || assertion.namespace_path.startsWith('${GRUPO_GITLAB}/')"
+fi
+
+# --- 4. Cuentas de infra -------------------------------------------------------
+for SA in infra-plan infra-apply; do
+  gcloud iam service-accounts describe "${SA}@${PROYECTO}.iam.gserviceaccount.com" --project "$PROYECTO" >/dev/null 2>&1 \
+    || gcloud iam service-accounts create "$SA" --project "$PROYECTO" --display-name="gcp-infra: ${SA#infra-}"
+done
+
+# infra-plan: leer todo lo que el plan compara, y bloquear el estado.
+for ROL in roles/viewer roles/iam.securityReviewer; do
+  gcloud projects add-iam-policy-binding "$PROYECTO" --condition=None --quiet \
+    --member="serviceAccount:${SA_PLAN}" --role="$ROL" >/dev/null
+done
+
+# infra-apply: crear lo que declaran los módulos. Sin owner ni editor.
+for ROL in roles/run.admin roles/iam.serviceAccountAdmin roles/iam.serviceAccountUser \
+           roles/artifactregistry.admin roles/secretmanager.admin roles/pubsub.admin \
+           roles/compute.networkAdmin roles/viewer; do
+  gcloud projects add-iam-policy-binding "$PROYECTO" --condition=None --quiet \
+    --member="serviceAccount:${SA_APPLY}" --role="$ROL" >/dev/null
+done
+# Puede dar roles de proyecto, pero solo los que dan los módulos (condición de
+# IAM sobre los roles que modifica): no se puede dar owner a sí misma.
+gcloud projects add-iam-policy-binding "$PROYECTO" --quiet \
+  --member="serviceAccount:${SA_APPLY}" --role=roles/resourcemanager.projectIamAdmin \
+  --condition="title=solo-roles-de-micros,expression=api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/logging.logWriter','roles/cloudtrace.agent','roles/monitoring.metricWriter','roles/cloudsql.client','roles/cloudbuild.builds.editor'])" >/dev/null
+# Permisos sobre el bucket de Cloud Build para darle acceso a cada micro.
+gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_BUILDS}" \
+  --member="serviceAccount:${SA_APPLY}" --role=roles/storage.admin >/dev/null
+
+for SA in "$SA_PLAN" "$SA_APPLY"; do
+  gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_ESTADO}" \
+    --member="serviceAccount:${SA}" --role=roles/storage.objectUser >/dev/null
+done
+
+# Quién usa cada cuenta: plan, cualquier PR/MR de este repo; apply, solo el
+# environment protegido de este ambiente.
+gcloud iam service-accounts add-iam-policy-binding "$SA_PLAN" --project "$PROYECTO" --quiet \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/${POOL_COMPLETO}/attribute.repository/${REPO_INFRA}" >/dev/null
+gcloud iam service-accounts add-iam-policy-binding "$SA_APPLY" --project "$PROYECTO" --quiet \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/${POOL_COMPLETO}/attribute.repo_env/${REPO_INFRA}:${AMBIENTE}" >/dev/null
+
+# --- 5. Valores para el CI -----------------------------------------------------
+M="$(echo "$AMBIENTE" | tr '[:lower:]' '[:upper:]')"
+cat <<EOF
+
+Listo. Variables del CI de ${REPO_INFRA} (no son secretos):
+{%- if ci_gh %}
+  Settings > Secrets and variables > Actions > Variables:
+    GCP_WIF_PROVIDER_${M} = ${POOL_COMPLETO}/providers/github
+    GCP_PLAN_SA_${M}      = ${SA_PLAN}
+    GCP_APPLY_SA_${M}     = ${SA_APPLY}
+  Settings > Environments > ${AMBIENTE}: Required reviewers (una persona) y
+  Deployment branches = main.
+{%- else %}
+  Settings > CI/CD > Variables, con Environment scope = ${AMBIENTE}:
+    GCP_WIF_AUD   = https://iam.googleapis.com/${POOL_COMPLETO}/providers/gitlab
+    GCP_PLAN_SA   = ${SA_PLAN}
+    GCP_APPLY_SA  = ${SA_APPLY}   (Protected)
+  Settings > CI/CD > Protected environments: ${AMBIENTE}, Allowed to deploy =
+  quienes aprueban (y Approval rules si el plan de GitLab las tiene).
+{%- endif %}
+
+Para los micros de este ambiente:
+  GitHub: GCP_WIF_PROVIDER = ${POOL_COMPLETO}/providers/github
+  GitLab: GCP_WIF_AUD      = https://iam.googleapis.com/${POOL_COMPLETO}/providers/gitlab
+EOF

@@ -47,6 +47,13 @@ COPY --from=builder /bin/{{ repo_name }} /app/{{ repo_name }}
 COPY --from=builder /app/migrations /app/migrations
 
 USER nonroot:nonroot
+{%- if is_crt %}
+
+# Con gcp-infra el deploy solo cambia la imagen: la versión y el ambiente de
+# las trazas viajan en ella (los pasa cloudbuild.yaml).
+ARG OTEL_RESOURCE_ATTRIBUTES=service.version=dev,deployment.environment=dev
+ENV OTEL_RESOURCE_ATTRIBUTES=${OTEL_RESOURCE_ATTRIBUTES}
+{%- endif %}
 
 ENV APP_ENV=production \
     LOG_LEVEL=info \

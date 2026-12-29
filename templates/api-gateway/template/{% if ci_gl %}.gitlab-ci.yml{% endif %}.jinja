@@ -188,6 +188,13 @@ trivy:
     # --- 2. Build + push (Cloud Build) ---
     - export IMAGE_TAG="$CI_COMMIT_TAG"
     - export REMOTE_IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT}/${REPO_NAME}/${IMAGE_NAME}:${IMAGE_TAG}"
+{%- if is_crt %}
+    # Cloud Build corre como la cuenta de despliegue del micro (la crea gcp-infra).
+    - gcloud builds submit --config=cloudbuild.yaml --service-account="projects/${GCP_PROJECT}/serviceAccounts/${GCP_DEPLOYER_SA}" --substitutions=_IMAGE="$REMOTE_IMAGE" --project="$GCP_PROJECT" .
+    # --- 3. Deploy: solo la imagen. Cuentas, IAM, ingress, escalado, variables y
+    # secretos los administra gcp-infra (módulo micro-cloud-run). ---
+    - gcloud run deploy "$SERVICE_NAME" --image="$REMOTE_IMAGE" --region="$REGION" --project="$GCP_PROJECT" --quiet
+{%- else %}
     - gcloud builds submit --config=cloudbuild.yaml --substitutions=_IMAGE="$REMOTE_IMAGE" --project="$GCP_PROJECT" .
     # --- 3. Deploy (la policy pública se configura una vez; replace no la toca) ---
     - export DEPLOY_TIME="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -196,14 +203,17 @@ trivy:
           -e "s|__IMAGE_TAG__|${IMAGE_TAG}|g" -e "s|__DEPLOY_TIME__|${DEPLOY_TIME}|g" \
           "$CLOUDRUN_YAML" > /tmp/cloudrun.yaml
     - gcloud run services replace /tmp/cloudrun.yaml --region="$REGION" --project="$GCP_PROJECT"
+{%- endif %}
     - gcloud run services describe "$SERVICE_NAME" --region="$REGION" --project="$GCP_PROJECT" --format="value(status.url)"
 
 release:qa:
   extends: .release
   variables:
     TARGET_ENV: qa
-    SERVICE_NAME: {{ repo_name }}-qa
+    SERVICE_NAME: {{ repo_name }}{{ '' if is_crt else '-qa' }}
+{%- if is_crg %}
     CLOUDRUN_YAML: cloudrun.qa.yaml
+{%- endif %}
   rules:
     - if: '$CI_COMMIT_TAG =~ /^qa-v/'
   environment:
@@ -214,7 +224,9 @@ release:prod:
   variables:
     TARGET_ENV: prod
     SERVICE_NAME: {{ repo_name }}
+{%- if is_crg %}
     CLOUDRUN_YAML: cloudrun.prod.yaml
+{%- endif %}
   rules:
     - if: '$CI_COMMIT_TAG =~ /^prod-v/'
   environment:

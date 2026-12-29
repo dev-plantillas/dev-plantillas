@@ -14,6 +14,7 @@ destino del deploy se elige al generar el proyecto y se puede cambiar después.
 | Auth, hosting web, push | **Firebase** Auth / Hosting / FCM | |
 | Archivos | Cloud Storage / Firebase Storage | |
 | CI/CD | Cloud Build + Workload Identity Federation | Sin claves JSON en el CI |
+| Infraestructura de GCP | **Terraform u OpenTofu** en un repo `gcp-infra` por proyecto | Plantilla `gcp-infra`; plan en cada PR/MR, apply aprobado por una persona ([docs/19](19-infraestructura-como-codigo.md)) |
 
 ### Regla de Firestore
 
@@ -48,6 +49,24 @@ Cada plantilla pregunta `deploy_target`:
    archivos de deploy y el CI.
 3. **Nada de SDKs del proveedor en el dominio.** Si hace falta uno (p. ej.
    Secret Manager), va detrás de un port en `app/infra`.
+
+### Infraestructura como código en Google
+
+En Cloud Run, la infraestructura de cada proyecto vive en su repo `gcp-infra`
+(plantilla `gcp-infra`): cuentas de servicio, IAM, quién puede llamar a quién,
+secretos (referencias), red, escalado y variables de cada micro, en un bloque
+del módulo `micro-cloud-run`. El micro elige quién administra su esqueleto con
+la pregunta `infra` de `go-grpc-service` y `api-gateway`:
+
+| `infra` | Esqueleto | CI del micro |
+|---|---|---|
+| `gcloud` (default) | Scripts y `cloudrun.<env>.yaml` del repo del micro | `gcloud run services replace` |
+| `gcp-infra` | Repo `gcp-infra` (Terraform) | Solo `gcloud run deploy --image` |
+
+Para proyectos nuevos en Google, `gcp-infra`. Los comandos `gcloud` quedan solo
+para la preparación inicial de cada proyecto (bucket del estado, pool de
+Workload Identity y cuentas de infra), la única vez que se usa la consola.
+Detalle, permisos y migración: [docs/19](19-infraestructura-como-codigo.md).
 
 ## Cambiar de destino: de Coolify a Google
 

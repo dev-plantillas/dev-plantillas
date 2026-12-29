@@ -1,0 +1,2 @@
+# Fuerza LF: los scripts bash y el Makefile se rompen con CRLF.
+* text=auto eol=lf

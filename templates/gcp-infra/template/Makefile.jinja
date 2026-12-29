@@ -1,0 +1,47 @@
+# {{ repo_name }}: tareas locales. El CI corre lo mismo (README, "CI").
+# `apply` no existe aquí a propósito: lo hace el CI después de que una persona
+# aprueba (docs/19 de dev-plantillas).
+
+TF       ?= {{ bin }}
+AMBIENTE ?= dev
+TRIVY    ?= docker run --rm -v "$(CURDIR):/src:ro" -w /src aquasec/trivy:{{ v_trivy }}
+PYTHON   ?= python3
+
+.PHONY: help fmt validar test lint escanear permisos-test verificar plan mapa
+
+help: ## Lista las tareas
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+fmt: ## Formatea todo el código
+	$(TF) fmt -recursive
+
+validar: ## init sin backend + validate de cada módulo y ambiente
+	@for d in modulos/* ambientes/*; do \
+	  echo "== $$d"; \
+	  $(TF) -chdir=$$d init -backend=false -input=false >/dev/null && $(TF) -chdir=$$d validate || exit 1; \
+	done
+
+test: ## Pruebas de los módulos con el proveedor simulado (sin credenciales)
+	@for d in modulos/*; do [ -d $$d/tests ] && $(TF) -chdir=$$d test || exit 1; done
+
+lint: ## tflint
+	tflint --init && tflint --recursive
+
+escanear: ## Escaneo de seguridad con trivy (Docker)
+	$(TRIVY) config --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore .
+
+permisos-test: ## Pruebas del chequeo de permisos
+	$(PYTHON) -m unittest discover -s scripts -p 'test_*.py'
+
+verificar: ## Todo lo de calidad del CI (sin credenciales)
+	$(TF) fmt -check -recursive
+	$(MAKE) validar test lint escanear permisos-test
+
+plan: ## plan de AMBIENTE (default dev) + chequeo de permisos; necesita credenciales de lectura
+	$(TF) -chdir=ambientes/$(AMBIENTE) init -input=false
+	$(TF) -chdir=ambientes/$(AMBIENTE) plan -input=false -lock-timeout=5m -out=plan.tfplan
+	$(TF) -chdir=ambientes/$(AMBIENTE) show -json plan.tfplan > ambientes/$(AMBIENTE)/plan.json
+	$(PYTHON) scripts/permisos.py chequear ambientes/$(AMBIENTE)/plan.json
+
+mapa: ## Quién llama a quién en AMBIENTE (mermaid), a partir del último plan
+	$(PYTHON) scripts/permisos.py mapa ambientes/$(AMBIENTE)/plan.json

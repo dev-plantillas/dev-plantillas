@@ -47,12 +47,16 @@ IMAGE_TAG="${2:-}"
 # Entorno estricto: un typo como `staging` debe fallar, no desplegar prod.
 case "$ENVIRONMENT" in
   qa)
-    SERVICE_NAME="{{ repo_name }}-qa"
+    SERVICE_NAME="{{ repo_name }}{{ '' if is_crt else '-qa' }}"
+{%- if is_crg %}
     CLOUDRUN_YAML="cloudrun.qa.yaml"
+{%- endif %}
     ;;
   prod)
     SERVICE_NAME="{{ repo_name }}"
+{%- if is_crg %}
     CLOUDRUN_YAML="cloudrun.prod.yaml"
+{%- endif %}
     ;;
   *)
     [ -n "$ENVIRONMENT" ] && echo "Entorno inválido: '${ENVIRONMENT}' (esperado: qa | prod)" >&2
@@ -106,9 +110,9 @@ if ! gcloud artifacts docker images describe "$REMOTE_IMAGE" \
   exit 1
 fi
 
-[ -f "$CLOUDRUN_YAML" ] || { echo "No se encontró ${CLOUDRUN_YAML} en ${REPO_ROOT}" >&2; exit 1; }
+{% if is_crg %}[ -f "$CLOUDRUN_YAML" ] || { echo "No se encontró ${CLOUDRUN_YAML} en ${REPO_ROOT}" >&2; exit 1; }
 
-# --- Confirmación explícita para prod ----------------------------------------
+{% endif %}# --- Confirmación explícita para prod ----------------------------------------
 if [ "$ENVIRONMENT" = "prod" ] && [ "${ROLLBACK_YES:-}" != "1" ]; then
   echo ""
   echo "Vas a redesplegar PRODUCCIÓN (${SERVICE_NAME}) con la imagen ${IMAGE_TAG}."
@@ -119,7 +123,13 @@ if [ "$ENVIRONMENT" = "prod" ] && [ "${ROLLBACK_YES:-}" != "1" ]; then
   [ "$confirm" = "prod" ] || { echo "Abortado."; exit 1; }
 fi
 
-# --- Deploy ------------------------------------------------------------------
+{% if is_crt %}# --- Deploy ------------------------------------------------------------------
+# Con gcp-infra el esqueleto (cuentas, IAM, variables, secretos, escalado) es de
+# Terraform: el rollback solo vuelve a la imagen anterior.
+echo "Redesplegando ${SERVICE_NAME} con ${IMAGE_TAG}..."
+gcloud run deploy "$SERVICE_NAME" --image="$REMOTE_IMAGE" --region="$REGION" --project="$PROJECT_ID" --quiet
+
+{% else %}# --- Deploy ------------------------------------------------------------------
 TMPDIR_DEPLOY="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_DEPLOY"' EXIT
 TMPFILE="${TMPDIR_DEPLOY}/cloudrun.yaml"
@@ -137,7 +147,7 @@ sed \
 echo "Redesplegando ${SERVICE_NAME} con ${IMAGE_TAG}..."
 gcloud run services replace "$TMPFILE" --region="$REGION" --project="$PROJECT_ID"
 
-echo ""
+{% endif %}echo ""
 echo "Rollback completo. URL:"
 gcloud run services describe "$SERVICE_NAME" --region="$REGION" --project="$PROJECT_ID" \
   --format='value(status.url)'

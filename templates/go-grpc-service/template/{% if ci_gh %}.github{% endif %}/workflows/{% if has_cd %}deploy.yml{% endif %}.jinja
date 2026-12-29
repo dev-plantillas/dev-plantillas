@@ -11,9 +11,11 @@ on:
         description: "qa | prod"
         required: true
         type: string
+{%- if is_crg %}
       cloudrun_yaml:
         required: true
         type: string
+{%- endif %}
       image_tag:
         description: "Tag de git = tag de la imagen (qa-v* / prod-v*)"
         required: true
@@ -37,8 +39,8 @@ jobs:
       GCP_PROJECT_VAR: ${{ vars.GCP_PROJECT }}
       CLOUD_SQL_INSTANCE: ${{ vars.CLOUD_SQL_INSTANCE }}
       IMAGE_TAG: ${{ inputs.image_tag }}
-      CLOUDRUN_YAML: ${{ inputs.cloudrun_yaml }}
-      TARGET_ENV: ${{ inputs.environment }}
+{% endraw %}{% if is_crg %}{% raw %}      CLOUDRUN_YAML: ${{ inputs.cloudrun_yaml }}
+{% endraw %}{% endif %}{% raw %}      TARGET_ENV: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +56,7 @@ jobs:
         run: |
           echo "GCP_PROJECT=${GCP_PROJECT_VAR:-$GCP_PROJECT_DEFAULT}" >> "$GITHUB_ENV"
           if [ "$TARGET_ENV" = "qa" ]; then
-            echo "SERVICE_NAME=${SERVICE_BASE}-qa" >> "$GITHUB_ENV"
+            echo "SERVICE_NAME=${SERVICE_BASE}{% endraw %}{{ '' if is_crt else '-qa' }}{% raw %}" >> "$GITHUB_ENV"
           else
             echo "SERVICE_NAME=${SERVICE_BASE}" >> "$GITHUB_ENV"
           fi
@@ -71,7 +73,30 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
+{% endraw %}{% if is_crt %}{% raw %}      # Cloud Build corre como la cuenta de despliegue del micro (la crea gcp-infra).
       - name: Build + push (Cloud Build)
+        env:
+          DEPLOYER_SA: ${{ vars.GCP_DEPLOYER_SA }}
+        run: |
+          REMOTE_IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT}/${REPO_NAME}/${IMAGE_NAME}:${IMAGE_TAG}"
+          echo "REMOTE_IMAGE=${REMOTE_IMAGE}" >> "$GITHUB_ENV"
+          # La versión y el ambiente viajan en la imagen (OTEL_RESOURCE_ATTRIBUTES):
+          # el deploy solo cambia la imagen.
+          gcloud builds submit --config=cloudbuild.yaml \
+            --service-account="projects/${GCP_PROJECT}/serviceAccounts/${DEPLOYER_SA}" \
+            --substitutions="^;^_IMAGE=${REMOTE_IMAGE};_OTEL_RESOURCE_ATTRIBUTES=service.version=${IMAGE_TAG},deployment.environment=${TARGET_ENV}" \
+            --project="$GCP_PROJECT" .
+
+      # Solo la imagen. Cuentas, IAM, ingress, escalado, variables y secretos
+      # los administra gcp-infra (módulo micro-cloud-run): no agregar flags aquí.
+      - name: Deploy (Cloud Run)
+        run: |
+          echo "Deploy ${SERVICE_NAME}:${IMAGE_TAG}"
+          gcloud run deploy "$SERVICE_NAME" --image="$REMOTE_IMAGE" \
+            --region="$REGION" --project="$GCP_PROJECT" --quiet
+          gcloud run services describe "$SERVICE_NAME" --region="$REGION" \
+            --project="$GCP_PROJECT" --format="value(status.url)"
+{% endraw %}{% else %}{% raw %}      - name: Build + push (Cloud Build)
         run: |
           REMOTE_IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT}/${REPO_NAME}/${IMAGE_NAME}:${IMAGE_TAG}"
           echo "Cloud Build -> ${REMOTE_IMAGE}"
@@ -95,7 +120,7 @@ jobs:
             --region="$REGION" --project="$GCP_PROJECT"
           gcloud run services describe "$SERVICE_NAME" --region="$REGION" \
             --project="$GCP_PROJECT" --format="value(status.url)"
-{% endraw %}
+{% endraw %}{% endif %}{% raw %}{% endraw %}
 {%- else -%}
 # Workflow reutilizable: push a GHCR de la imagen que armó el job `image` de
 # ci.yml (artifact `image`) + deploy en Coolify v4 (API).
